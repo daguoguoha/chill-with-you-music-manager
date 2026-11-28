@@ -80,6 +80,10 @@ try {
     $r=Export 'lyric.zip';Assert $r.Ok $r.Message
     $text=ReadReport 'lyric.zip';$data=$text | ConvertFrom-Json
     Assert ($data.Events.Count -eq 1 -and $data.Events[0].Stage -eq '歌词' -and $data.Events[0].Code -eq 'NETWORK_TIMEOUT' -and -not $text.Contains($secret)) '歌词错误分类或隐私过滤失败'
+    [IO.File]::WriteAllText($log,'[Warning: Netease] 读取歌单失败 stage=歌单 code=API_502 Cookie='+$secret)
+    $r=Export 'playlist.zip';Assert $r.Ok $r.Message
+    $text=ReadReport 'playlist.zip';$data=$text | ConvertFrom-Json
+    Assert ($data.Events.Count -eq 1 -and $data.Events[0].Provider -eq 'netease' -and $data.Events[0].Stage -eq '歌单' -and $data.Events[0].Code -eq 'API_502' -and -not $text.Contains($secret)) '歌单错误分类或隐私过滤失败'
     $content=(1..5100 | ForEach-Object {'[Error: Netease] 网络失败 HTTP 502'}) -join "`n"
     [IO.File]::WriteAllText($log,$content)
     $r=Export 'bounded.zip';Assert $r.Ok $r.Message

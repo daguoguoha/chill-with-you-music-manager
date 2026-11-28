@@ -50,6 +50,14 @@ namespace ChillNeteasePlaylist
                 throw new QrRequestException(QrRequest.Describe(poll ? "poll" : "key", reason),QrRequest.CanRetry(reason));
             }
         }
+        public static string PlaylistSongsResponse(long id)
+        {
+            IntPtr response = NeteaseGetPlaylistSongs(id, 1);
+            if (response != IntPtr.Zero) return Take(response);
+            IntPtr error = NeteaseGetLastError();
+            string reason = error == IntPtr.Zero ? null : Take(error);
+            throw PlaybackFailure.FromSource(reason, "歌单");
+        }
         public static string SongURL(long id)
         {
             try { return SongURLQuality(id, "exhigh"); }

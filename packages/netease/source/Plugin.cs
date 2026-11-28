@@ -151,9 +151,18 @@ namespace ChillNeteasePlaylist
                     if(!RecoverQrPoll(failure,wasQrPoll))
                     {
                     QrRequestException qrFailure = failure as QrRequestException;
-                    status = qrFailure == null ? "请求未完成，请检查网易云网络和登录状态后重试。" : qrFailure.Message;
+                    PlaybackFailure playlistFailure = failure as PlaybackFailure;
+                    if (playlistFailure != null && playlistFailure.Stage == "歌单")
+                    {
+                        status = playlistFailure.Message;
+                        Logger.LogWarning("读取歌单失败 stage=歌单 code=" + playlistFailure.Code);
+                    }
+                    else
+                    {
+                        status = qrFailure == null ? "请求未完成，请检查网易云网络和登录状态后重试。" : qrFailure.Message;
+                        Logger.LogWarning("网易云请求失败：" + (qrFailure == null ? failure.GetType().Name : qrFailure.Message));
+                    }
                     qrPolling = false;
-                    Logger.LogWarning("网易云请求失败：" + (qrFailure == null ? failure.GetType().Name : qrFailure.Message));
                     }
                 }
                 else if (!finished.IsCanceled) { try { done(finished.Result); } catch (Exception ex) { if(wasQrPoll){qrPolling=false;ClearQr();}status = "处理响应失败，请重试。"; Logger.LogWarning(ex.GetType().Name); } }
@@ -242,7 +251,16 @@ namespace ChillNeteasePlaylist
         {
             if (id == RecommendationId) { OpenRecommendations(); return; }
             status = "正在读取歌单「" + title + "」…";
-            Run(delegate { return JsonConvert.DeserializeObject<List<Song>>(Bridge.Take(Bridge.NeteaseGetPlaylistSongs(id, 1))) ?? new List<Song>(); }, delegate(object result)
+            Run(delegate
+            {
+                try
+                {
+                    List<Song> tracks = JsonConvert.DeserializeObject<List<Song>>(Bridge.PlaylistSongsResponse(id));
+                    if (tracks != null) return tracks;
+                }
+                catch (JsonException) { }
+                throw PlaybackFailure.FromSource("RESPONSE", "歌单");
+            }, delegate(object result)
             { songs = (List<Song>)result; selectedPlaylistId = id; selectedPlaylistTitle = title; query = ""; songScroll = Vector2.zero; showImport = false; status = title + " · " + songs.Count + " 首。点击歌曲播放。"; RegisterNativePlaylist(); });
         }
         void Play(Song[] list, int index, bool auto)
