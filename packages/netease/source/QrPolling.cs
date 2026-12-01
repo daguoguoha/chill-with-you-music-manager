@@ -5,6 +5,15 @@ namespace ChillNeteasePlaylist
 {
     public sealed partial class Plugin
     {
+        bool qrGenerating;
+        bool BeginQrGeneration()
+        {
+            if (!ready || busy || destroying) return false;
+            showImport = false;
+            qrGenerating = true;
+            return true;
+        }
+
         bool qrPendingPoll;
         int qrPollFailures;
         float qrDeadline;

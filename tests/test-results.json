@@ -1,136 +1,155 @@
 {
+  "Version": "2.0.5",
+  "PreviousVersion": "2.0.4",
+  "Channel": "prerelease",
   "Results": [
     {
-      "Name": "无需游戏即可校验五个平台、进度和倍速插件",
+      "Name": "无需游戏即可校验全部随包模块",
       "Passed": true,
-      "Seconds": 5.01
+      "Seconds": 10.7
     },
     {
-      "Name": "五个平台全新安装共存及完整文件校验",
+      "Name": "全部模块全新安装共存及完整文件校验",
       "Passed": true,
-      "Seconds": 21.88
+      "Seconds": 47.77
     },
     {
-      "Name": "五平台停用、启用、撤回及账号标记保留",
+      "Name": "全部模块停用、启用、撤回及账号标记保留",
       "Passed": true,
-      "Seconds": 46.71
+      "Seconds": 133.21
     },
     {
       "Name": "进度插件更新、停用、启用与撤回保留记录和配置",
       "Passed": true,
-      "Seconds": 8.56
+      "Seconds": 34.24
     },
     {
       "Name": "进度插件可独立首次安装并撤回",
       "Passed": true,
-      "Seconds": 3.76
+      "Seconds": 11.76
     },
     {
       "Name": "重复安装可撤回且保留既有文件",
       "Passed": true,
-      "Seconds": 4.3
+      "Seconds": 15.53
     },
     {
       "Name": "停用状态安装后可撤回到停用状态",
       "Passed": true,
-      "Seconds": 7.73
+      "Seconds": 29.41
     },
     {
       "Name": "拒绝覆盖操作后手动更改的文件",
       "Passed": true,
-      "Seconds": 5.34
+      "Seconds": 21.3
     },
     {
       "Name": "修复缺少依赖且可撤回修复",
       "Passed": true,
-      "Seconds": 8.74
+      "Seconds": 36.01
     },
     {
       "Name": "完整 ChillPatcher 冲突时阻止安装但允许停用",
       "Passed": true,
-      "Seconds": 4.18
+      "Seconds": 13.87
+    },
+    {
+      "Name": "旧 QQ 插件的 F9 冲突仅影响 QQ 官方页，保留旧文件并支持停用和撤回",
+      "Passed": true,
+      "Seconds": 38.1
     },
     {
       "Name": "非标准目录重复 DLL 检测",
       "Passed": true,
-      "Seconds": 0.8
+      "Seconds": 3.79
     },
     {
       "Name": "拒绝降级新版本",
       "Passed": true,
-      "Seconds": 1.74
+      "Seconds": 6.11
     },
     {
       "Name": "并发操作锁",
       "Passed": true,
-      "Seconds": 0.55
+      "Seconds": 1.62
     },
     {
       "Name": "拒绝不同加载器及缺失共享框架文件",
       "Passed": true,
-      "Seconds": 2.03
+      "Seconds": 4.8
     },
     {
       "Name": "损坏备份在撤回前被识别",
       "Passed": true,
-      "Seconds": 3.81
+      "Seconds": 8.97
     },
     {
       "Name": "初次安装撤回保留共享框架",
       "Passed": true,
-      "Seconds": 6.34
+      "Seconds": 13.09
     },
     {
       "Name": "损坏安装包在安装前被拒绝",
       "Passed": true,
-      "Seconds": 1.74
+      "Seconds": 6.68
     },
     {
       "Name": "目录链接和路径越界被拒绝",
       "Passed": true,
-      "Seconds": 0.67
+      "Seconds": 1.17
     },
     {
       "Name": "游戏运行时阻止改动",
       "Passed": true,
-      "Seconds": 1.24
+      "Seconds": 1.88
     },
     {
       "Name": "无效游戏目录无操作副作用",
       "Passed": true,
-      "Seconds": 0.51
+      "Seconds": 1.06
+    },
+    {
+      "Name": "从 v2.0.4 增装 QQ 官方页并撤回，原平台与记录保留",
+      "Passed": true,
+      "Seconds": 14.89
     },
     {
       "Name": "netease 旧版升级、完整解码依赖、撤回和账号保留",
       "Passed": true,
-      "Seconds": 11.69
+      "Seconds": 18.85
     },
     {
       "Name": "kugou 旧版升级、完整解码依赖、撤回和账号保留",
       "Passed": true,
-      "Seconds": 7.3
+      "Seconds": 13.69
     },
     {
       "Name": "bilibili 旧版升级、完整解码依赖、撤回和账号保留",
       "Passed": true,
-      "Seconds": 7.77
+      "Seconds": 16.53
     },
     {
       "Name": "ximalaya 旧版升级、完整解码依赖、撤回和账号保留",
       "Passed": true,
-      "Seconds": 7.35
+      "Seconds": 15.48
     },
     {
       "Name": "saltplayer 旧版升级、完整解码依赖、撤回和账号保留",
       "Passed": true,
-      "Seconds": 7.53
+      "Seconds": 15.6
     },
     {
       "Name": "WinForms 界面真实渲染",
       "Passed": true,
-      "Seconds": 3.48
+      "Seconds": 4.68
     }
   ],
-  "Passed": 26,
-  "Total": 26
+  "Passed": 28,
+  "Total": 28,
+  "HubUpgradeFrom": "2.0.5 UI preview",
+  "HubChecks": [
+    "independent install / verify / undo / shared loader retention",
+    "independent disable / enable / undo",
+    "existing 2.0.5 coexistence / panel upgrade / rollback / configuration retention"
+  ]
 }

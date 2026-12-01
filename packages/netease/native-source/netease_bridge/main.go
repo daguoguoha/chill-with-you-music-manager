@@ -182,13 +182,12 @@ func refreshLogin(persist bool) C.int {
 	// 提取 VIP 类型
 	if vipType, err := jsonparser.GetInt(resp, "profile", "vipType"); err == nil {
 		currentVipType = int(vipType)
-		log.Printf("[NeteaseRefreshLogin] VipType: %d", currentVipType)
 	} else {
 		currentVipType = 0
 		log.Printf("[NeteaseRefreshLogin] Could not extract vipType: %s", err.Error())
 	}
 
-	log.Printf("[NeteaseRefreshLogin] Success, user: %s (ID: %d, VIP: %d)", user.Nickname, user.UserId, currentVipType)
+	log.Print("[NeteaseRefreshLogin] Success")
 	return 1
 }
 

@@ -27,7 +27,7 @@ namespace ChillSaltPlayerPlaylist
         ConfigEntry<float> volume;
         ConfigEntry<bool> showLauncher;
         ConfigEntry<KeyboardShortcut> shortcut;
-        Rect panel = new Rect(170, 70, 1000, 730);
+        Rect panel = new Rect(30, 0, 500, 730);
         bool visible = false, busy, ready, paused, playing, destroying, legacyInput = true;
         string status = "正在初始化…", query = "", playlistLink = "", currentName = "";
         List<Playlist> playlists = new List<Playlist>();
@@ -40,6 +40,14 @@ namespace ChillSaltPlayerPlaylist
         Task<object> job;
         Action<object> onDone;
         float lastToggle = -1;
+
+        public bool MusicPanelOpen { get { return visible || lyricsSettingsOpen; } }
+
+        public void SetMusicPanelOpen(bool open)
+        {
+            visible = open;
+            if (!open) lyricsSettingsOpen = false;
+        }
 
         void Awake()
         {
@@ -129,7 +137,7 @@ namespace ChillSaltPlayerPlaylist
             if (keyDown && !nativeKeyDown) toggle = true;
             nativeKeyDown = keyDown;
             if (toggle && Time.realtimeSinceStartup - lastToggle > 0.25f)
-            { lastToggle = Time.realtimeSinceStartup; visible = !visible; Logger.LogInfo("F6 面板状态：" + visible); }
+            { lastToggle = Time.realtimeSinceStartup; SetMusicPanelOpen(!MusicPanelOpen); Logger.LogInfo("F6 面板状态：" + visible); }
             if (job != null && job.IsCompleted)
             {
                 Task<object> finished = job; Action<object> done = onDone;
@@ -176,7 +184,7 @@ namespace ChillSaltPlayerPlaylist
                 Bulbul.SaveDataManager.Instance.MusicSetting.CurrentAudioTag.Value = Bulbul.AudioTag.All;
                 if (NativeService.CurrentPlayList.Count > 0) NativeService.PlayMusicInPlaylist(0);
             }
-            visible = false;
+            SetMusicPanelOpen(false);
         }
         void OnApplicationQuit() { try { ClosePlaybackSession(); } finally { CloseAudioCache(); } }
         void OnDestroy()

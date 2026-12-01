@@ -104,7 +104,7 @@ function Invoke-Installation([string]$Path) {
     }
     if (Test-Path -LiteralPath (Get-SafeChild $root 'BepInEx\plugins\ChillPatcher\ChillPatcher.dll')) { throw '发现完整 ChillPatcher 插件。请先停用它，避免两个插件同时接管播放器。' }
     $payload = Join-Path $script:InstallRoot 'BepInEx\plugins\ChillSaltPlayerPlaylist\ChillSaltPlayerPlaylist.dll'
-    if (-not (Test-Path -LiteralPath $payload) -or (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne 'ADA55F31201B38BDA5B31C61F1E7FEEBE25105884510C610A122DFB0DD2D91CB') { throw '主插件文件缺失或校验失败，请重新解压原始安装包。' }
+    if (-not (Test-Path -LiteralPath $payload) -or (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne 'E4801AAFA67A4A16E201040A390800B602AAA4C402C2C244D2E61EE36A5BC435') { throw '主插件文件缺失或校验失败，请重新解压原始安装包。' }
     $picker = Join-Path $script:InstallRoot 'BepInEx\plugins\ChillSaltPlayerPlaylist\ChillSaltPlayerFilePicker.exe'
     if (-not (Test-Path -LiteralPath $picker) -or (Get-FileHash -LiteralPath $picker -Algorithm SHA256).Hash -ne 'A0E51FBCC26E105A7D3277397097B8E3A41C72102E67E4F5AD74351BAEDE1A0D') { throw '文件选择器缺失或校验失败，请重新解压原始安装包。' }
     $cache = Join-Path ([IO.Path]::GetTempPath()) 'ChillSaltPlayerNative-1.2.3-downloads'

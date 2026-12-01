@@ -101,7 +101,7 @@ function Invoke-Installation([string]$Path) {
     }
     if (Test-Path -LiteralPath (Get-SafeChild $root 'BepInEx\plugins\ChillPatcher\ChillPatcher.dll')) { throw '发现完整 ChillPatcher 插件。请先停用它，避免两个插件同时接管播放器。' }
     $payload = Join-Path $script:InstallRoot 'BepInEx\plugins\ChillPlaybackSpeed\ChillPlaybackSpeed.dll'
-    if (-not (Test-Path -LiteralPath $payload) -or (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne '8F345F20E96E7636911BD62FFE59FB2CED2F42426DE8A35B17BCDD171AE0A6CC') { throw '主插件文件缺失或校验失败，请重新解压原始安装包。' }
+    if (-not (Test-Path -LiteralPath $payload) -or (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne '2F90E395EA5FB369EA4CC74B636E1B95A229FEFDD65F8ED5147ECFF69284801B') { throw '主插件文件缺失或校验失败，请重新解压原始安装包。' }
     $cache = Join-Path ([IO.Path]::GetTempPath()) 'ChillPlaybackSpeedNative-1.0.0-downloads'
     New-Item -ItemType Directory -Path $cache -Force | Out-Null
     $stage = Join-Path $cache ([Guid]::NewGuid().ToString('N'))

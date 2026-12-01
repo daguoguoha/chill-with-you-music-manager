@@ -53,13 +53,13 @@ namespace ChillBilibiliPlaylist {
         }
         void DrawHeart(Rect rect,Song song) {
             if(song==null)return;
-            if(heartStyle==null){heartStyle=new GUIStyle(quietButton);heartStyle.fontSize=23;heartStyle.normal.textColor=new Color(0.96f,0.42f,0.58f);heartStyle.hover.textColor=new Color(1f,0.66f,0.75f);}
+            if(heartStyle==null){heartStyle=new GUIStyle(quietButton);heartStyle.fontSize=23;heartStyle.padding=new RectOffset();heartStyle.normal.textColor=GameTheme.Muted;heartStyle.hover.textColor=GameTheme.Ink;}
             bool known=FavoriteKnown(song),liked=known && favoriteIds.Contains(FavoriteKey(song));
             bool was=GUI.enabled;GUI.enabled=was && CanFavorite && favoriteJob==null;
             string hint=!known?"点击读取点赞状态":liked?"取消点赞":"点赞视频（不加入收藏夹）";
-            if(GUI.Button(rect,new GUIContent(liked?"♥":"♡",hint),heartStyle)){if(!known)ReadFavorite(song);else StartFavoriteJob(song,!liked);}
+            if(GameTheme.Action(rect, new GUIContent(liked ? "★" : "☆", hint), liked ? "t_ui_music_fav_active" : "t_ui_music_fav", "t_ui_music_fav_over", heartStyle, null, false)){if(!known)ReadFavorite(song);else StartFavoriteJob(song,!liked);}
             GUI.enabled=was;
         }
-        void DrawCurrentHeart(){var service=NativeService;Song song;if(service!=null && service.PlayingMusic!=null && nativeSongs.TryGetValue(service.PlayingMusic.UUID,out song))DrawHeart(new Rect(602,595,40,34),song);}
+        void DrawCurrentHeart(){var service=NativeService;Song song;if(service!=null && service.PlayingMusic!=null && nativeSongs.TryGetValue(service.PlayingMusic.UUID,out song))DrawHeart(new Rect(425,225,48,36),song);}
     }
 }

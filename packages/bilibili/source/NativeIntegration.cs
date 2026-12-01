@@ -471,7 +471,7 @@ namespace ChillBilibiliPlaylist
             if (info == null) return;
             queue = list; current = index; currentName = list[index].Label;
             StartCoroutine(NativeSelect(info, (MusicChangeKind)1));
-            visible = false;
+            SetMusicPanelOpen(false);
         }
     }
 }

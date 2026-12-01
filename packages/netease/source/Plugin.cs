@@ -16,7 +16,7 @@ using UnityEngine.Networking;
 
 namespace ChillNeteasePlaylist
 {
-    [BepInPlugin("local.chill.neteaseplaylist", "网易云歌单", "1.5.8")]
+    [BepInPlugin("local.chill.neteaseplaylist", "网易云歌单", "1.5.9")]
     [BepInProcess("Chill With You.exe")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -29,7 +29,7 @@ namespace ChillNeteasePlaylist
         ConfigEntry<bool> showLauncher;
         ConfigEntry<bool> progressivePlayback;
         ConfigEntry<KeyboardShortcut> shortcut;
-        Rect panel = new Rect(170, 70, 1000, 730);
+        Rect panel = new Rect(30, 0, 500, 730);
         bool visible = false, busy, ready, logged, qrPolling, paused, playing, destroying, legacyInput = true;
         string status = "正在初始化…", nickname = "", query = "", playlistLink = "", currentName = "";
         List<Playlist> playlists = new List<Playlist>();
@@ -43,6 +43,14 @@ namespace ChillNeteasePlaylist
         Task<object> job;
         Action<object> onDone;
         float nextPoll, lastToggle = -1;
+
+        public bool MusicPanelOpen { get { return visible || lyricsSettingsOpen; } }
+
+        public void SetMusicPanelOpen(bool open)
+        {
+            visible = open;
+            if (!open) lyricsSettingsOpen = false;
+        }
 
         void Awake()
         {
@@ -139,9 +147,10 @@ namespace ChillNeteasePlaylist
             if (keyDown && !nativeKeyDown) toggle = true;
             nativeKeyDown = keyDown;
             if (toggle && Time.realtimeSinceStartup - lastToggle > 0.25f)
-            { lastToggle = Time.realtimeSinceStartup; visible = !visible; Logger.LogInfo("F8 面板状态：" + visible); }
+            { lastToggle = Time.realtimeSinceStartup; SetMusicPanelOpen(!MusicPanelOpen); Logger.LogInfo("F8 面板状态：" + visible); }
             if (job != null && job.IsCompleted)
             {
+                qrGenerating = false;
                 Task<object> finished = job; Action<object> done = onDone;
                 bool wasQrPoll=qrPendingPoll;qrPendingPoll=false;
                 job = null; onDone = null; busy = false;
@@ -190,7 +199,7 @@ namespace ChillNeteasePlaylist
         void ClearQr() { if (qrImage != null) Destroy(qrImage); qrImage = null; }
         void Login()
         {
-            if (!ready || busy || destroying) return;
+            if (!BeginQrGeneration()) return;
             status = "正在获取登录二维码…";
             ResetFavorites();
             ResetPlaybackSessionAccount();
@@ -245,7 +254,7 @@ namespace ChillNeteasePlaylist
                 }
                 return all;
             }, delegate(object result)
-            { playlists = (List<Playlist>)result; playlists.RemoveAll(p => p.id == RecommendationId); playlists.Insert(0, new Playlist { id = RecommendationId, name = RecommendationTitle }); RefreshFavorites(); nativeMenuVersion = -1; status = "已读取 " + playlists.Count + " 个歌单，选择左侧歌单。"; });
+            { playlists = (List<Playlist>)result; playlists.RemoveAll(p => p.id == RecommendationId); playlists.Insert(0, new Playlist { id = RecommendationId, name = RecommendationTitle }); RefreshFavorites(); nativeMenuVersion = -1; status = "已读取 " + playlists.Count + " 个歌单，请在上方选择歌单。"; });
         }
         void OpenPlaylist(long id, string title)
         {
@@ -286,7 +295,7 @@ namespace ChillNeteasePlaylist
                 Bulbul.SaveDataManager.Instance.MusicSetting.CurrentAudioTag.Value = Bulbul.AudioTag.All;
                 if (NativeService.CurrentPlayList.Count > 0) NativeService.PlayMusicInPlaylist(0);
             }
-            visible = false;
+            SetMusicPanelOpen(false);
         }
         void OnDestroy()
         {

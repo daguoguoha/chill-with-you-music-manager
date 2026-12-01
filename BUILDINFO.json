@@ -1,8 +1,10 @@
 {
-  "Version": "2.0.3",
-  "Base": "v2.0.2",
+  "Version": "2.0.5",
+  "Base": "v2.0.4",
   "IncludedProviders": [
+    "hub",
     "netease",
+    "qqofficial",
     "kugou",
     "bilibili",
     "ximalaya",
@@ -11,138 +13,34 @@
     "speed"
   ],
   "ProviderVersions": {
-    "netease": "1.5.7",
-    "kugou": "1.3.3",
-    "bilibili": "1.3.3",
-    "ximalaya": "1.3.3",
+    "hub": "1.0.0",
+    "netease": "1.5.9",
+    "qqofficial": "1.0.0",
+    "kugou": "1.3.4",
+    "bilibili": "1.3.4",
+    "ximalaya": "1.3.4",
     "saltplayer": "1.2.3",
     "progress": "1.0.0",
     "speed": "1.0.0"
   },
-  "ExcludedProviders": {
-    "qq": "Unchanged security exclusion; flagged bridge not read, executed, rebuilt or packaged"
-  },
   "NoUserData": true,
   "NoPrivatePlugins": true,
-  "Prerelease": true,
-  "PortableMP3Decoder": "NLayer 3.0.0 netstandard2.0",
-  "ManagerRegression": {
-    "Passed": 26,
-    "Total": 26
-  },
-  "ShuffleChecksPerProvider": 313,
-  "EnvironmentChecksPerProvider": 62,
-  "MissingNLayerPerProvider": true,
-  "AudioChecks": {
-    "netease": 24,
-    "kugou": 24,
-    "bilibili": 24,
-    "ximalaya": 24,
-    "saltplayer": 39
-  },
-  "OfflineCoreGroups": 14,
-  "HighQualityNeteaseProbe": 3,
-  "LocalPreservedFiles": 121,
   "TestDetails": "TESTING.md",
-  "PlaylistFocusChecksPerProvider": 13,
-  "QrPolicyChecks": 29,
-  "QrPollingChecksPerOnlineProvider": 19,
-  "QrMatrixScenarios": 12,
-  "QrExistingAccountPreservation": true,
-  "ShuffleDisplayPlaybackChecksPerProvider": 17,
-  "ErrorReportExport": true,
-  "ErrorReportPrivacyTests": true,
-  "BackgroundSaveCoalescing": true,
-  "LocalRuntimeRandomNext": true,
-  "LocalRuntimeRandomAutoEnd": true,
-  "LocalRuntimePlaylistFocus": true,
-  "LyricChecksPerProvider": 52,
-  "LyricIntegrationChecks": 29,
-  "LyricTranslationDefault": false,
-  "LyricTranslationExternalService": false,
-  "LyricTranslationProvider": "Netease platform tlyric; all providers aligned LRC import",
-  "LyricTranslationLiveAlignedLines": 102,
-  "LocalRuntimeLyricTranslation": true,
-  "LocalRuntimeLyricSettingsVisible": true,
-  "NetworkRecovery": {
-    "RequestTimeoutSeconds": 12,
-    "ResponseLimitBytes": 1048576,
-    "SafeNetworkCodes": 7,
-    "PolicyChecks": 67,
-    "DiagnosticsCases": 120,
-    "NativeTests": "netease_bridge including local TLS, transport faults, redirects and response bounds",
-    "LiveProfiles": [
-      "inherited proxy",
-      "direct",
-      "invalid proxy"
-    ],
-    "OriginalFailureCause": "Old fallback masked transport errors as API_520; exact original transport failure unknown",
-    "SystemHTTPAudioDownloader": true,
-    "AudioDownloadChecks": 41,
-    "GameplayVerification": "Full downloads recovered; final 1.5.6 verified three progressive tracks, buffering, seek recovery, manual pause and normal quit cleanup",
-    "AudioDeadlineMinimumSeconds": 120,
-    "AudioDeadlineMaximumSeconds": 600,
-    "AudioReadIdleTimeoutSeconds": 20,
-    "AudioConnectTimeoutSeconds": 15,
-    "DownloadProgress": true,
-    "AudioDeadlineAssumedBytesPerSecond": 16384
+  "OfflineCoreGroups": 14,
+  "NativeBridgeTestsIncludingSubtests": 45,
+  "ManagerRegression": {
+    "Passed": 28,
+    "Total": 28
   },
-  "AudioCache": {
-    "CleanupOnQuit": true,
-    "CleanupOnStartup": true,
-    "DeleteOnClosePcm": true,
-    "ChecksPerProvider": 16,
-    "LocalOrphansRemoved": 57,
-    "LocalOrphanBytesRemoved": 1157257554,
-    "RuntimeExitRemainingNeteaseAudioFiles": 0
+  "GameSteamAppID": 3548580,
+  "GameSteamBuildID": "26941692",
+  "Unity": "2022.3.62f2",
+  "GameBindingChecks": {
+    "Modules": 9,
+    "MemberReferences": 2257
   },
-  "ProgressiveAudio": {
-    "Provider": "netease",
-    "Format": "Full MP3",
-    "StartupBufferSeconds": 8,
-    "ResumeBufferSeconds": 3,
-    "OtherFormats": "Full download fallback",
-    "GameplayVerified": true,
-    "DecoderChecks": 33,
-    "RuntimeTracks": 3,
-    "RealMp3Streams": 7,
-    "RuntimeBufferWait": true,
-    "RuntimeSeekRecovery": true,
-    "RuntimeManualPause": true
-  },
-  "SessionIntegrationChecks": 23,
-  "Prefetch": {
-    "Provider": "netease",
-    "Checks": 44,
-    "Concurrent": 1,
-    "RecentCount": 3,
-    "RecentBytes": 268435456,
-    "Default": "classic",
-    "CompatibleFallback": true,
-    "ClassicGraceSeconds": 3,
-    "PreloadedBufferSeconds": 8,
-    "RecentBudgetExcludes": [
-      "playing",
-      "pending",
-      "preloaded next"
-    ],
-    "GameplayVerified": true,
-    "ReadySampleMilliseconds": 4386,
-    "CacheHitSampleMilliseconds": 0,
-    "ColdSampleMilliseconds": [
-      13546,
-      10207
-    ]
-  },
-  "NativeLyrics": {
-    "AnonymousOfficialHTTPS": true,
-    "OfficialWEAPIFallback": true,
-    "TimeoutPerRequestSeconds": 8,
-    "NativeTestGroups": 2,
-    "ManagedRoutingChecks": 7,
-    "ReadOnlyLiveTracks": 2,
-    "OriginalAndTranslationShareResponse": true,
-    "GameplayOriginalAndTranslationDisplayed": true
-  },
-  "ValidationBaseline": "Existing platform-wide fields include v2.0.2 baseline; see the v2.0.3 section in TESTING.md for checks rerun for this release"
+  "PlaylistLibraryChecks": 16,
+  "QrPollingChecksPerOnlineProvider": 23,
+  "Channel": "prerelease",
+  "HubPackageChecks": 3
 }
