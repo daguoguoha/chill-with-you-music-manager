@@ -1,6 +1,6 @@
 # Chill 音乐插件管理器 v2.0.4
 
-[下载完整一键包](https://github.com/daguoguoha/chill-with-you-music-manager/releases/tag/v2.0.4)，选择 **ChillMusicManager-2.0.4.zip**。完整解压后退出游戏，双击 `ChillMusicManager.exe`，只给需要的平台执行“安装 / 修复”。GitHub 的 Source code 压缩包仅用于查看源码，安装请使用 Release 完整包。
+[下载最新正式版完整一键包](https://github.com/daguoguoha/chill-with-you-music-manager/releases/latest)，在发布附件中选择 **ChillMusicManager-版本号.zip**。完整解压后退出游戏，双击 `ChillMusicManager.exe`，只给需要的平台执行“安装 / 修复”。GitHub 的 Source code 压缩包仅用于查看源码，安装请使用 Release 完整包。
 
 **2.0.4 将网易云全部请求改为直连。** 扫码登录、账号歌单、播放地址、歌词、听歌记录、经典音频下载、边下边播和下一首预载均忽略系统及环境代理；不改其他软件的代理设置。保留 2.0.3 的随机队列预载、有界缓存、退出清理及歌词译文功能。TUN 会在操作系统层接管流量，使用直连时需关闭 TUN。
 
