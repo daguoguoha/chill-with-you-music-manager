@@ -39,9 +39,18 @@ namespace ChillNeteasePlaylist
                 }
             }
         }
-        internal static bool Write(string path, PlaybackSession record)
+        internal static bool Write(string path, PlaybackSession record, Func<string> smallerQueue = null)
         {
-            if (!Valid(record)) return false;
+            string json;
+            while (true)
+            {
+                json = Valid(record) ? JsonConvert.SerializeObject(record) : null;
+                if (json != null && Encoding.UTF8.GetByteCount(json) <= MaxBytes) break;
+                if (smallerQueue == null) return false;
+                string reduced = smallerQueue();
+                if (reduced == null) return false;
+                record.QueueJson = reduced;
+            }
             string directory = Path.GetDirectoryName(path);
             Directory.CreateDirectory(directory);
             // All six plugin assemblies share this file lock. Only the active provider writes.
@@ -50,8 +59,6 @@ namespace ChillNeteasePlaylist
                 PlaybackSession old = null;
                 try { old = Read(path); } catch (JsonException) { } catch (IOException) { }
                 if (old != null && old.UpdatedUtcTicks > record.UpdatedUtcTicks) return false;
-                string json = JsonConvert.SerializeObject(record);
-                if (Encoding.UTF8.GetByteCount(json) > MaxBytes) return false;
                 string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {

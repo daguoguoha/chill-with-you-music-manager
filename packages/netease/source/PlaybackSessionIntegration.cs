@@ -21,6 +21,13 @@ namespace ChillNeteasePlaylist
         Task<PlaybackSession> sessionReading;
         readonly LatestWorkQueue sessionWrites=new LatestWorkQueue();
         readonly object sessionWriteGate = new object();
+        const int SessionQueueLimit = 10000;
+        readonly List<Song> sessionRows = new List<Song>();
+        readonly HashSet<long> sessionIds = new HashSet<long>();
+        Song[] sessionSnapshot;
+        // Only the background writer accesses these two fields.
+        Song[] encodedSnapshot;
+        string encodedQueue;
         PlaybackSession sessionRestoring;
         bool sessionStartupDone, sessionApplying, sessionClosed, sessionHasPlayed, sessionReadLogged;
         float sessionNextSave, sessionDeadline, sessionSourceReadyAt = -1;
@@ -87,7 +94,7 @@ namespace ChillNeteasePlaylist
         {
             Logger.LogInfo("正在重建上次播放队列。");
             var saved = JsonConvert.DeserializeObject<List<Song>>(record.QueueJson);
-            if (saved == null || saved.Count == 0 || saved.Count > 2000) { sessionStartupDone = true; return; }
+            if (saved == null || saved.Count == 0 || saved.Count > SessionQueueLimit) { sessionStartupDone = true; return; }
             saved = saved.Where(s => s != null && !string.IsNullOrEmpty(Convert.ToString(s.id, CultureInfo.InvariantCulture))).ToList();
             int index = saved.FindIndex(s => Convert.ToString(s.id, CultureInfo.InvariantCulture) == record.CurrentId);
             if (index < 0) { sessionStartupDone = true; return; }
@@ -144,6 +151,63 @@ namespace ChillNeteasePlaylist
             var source = player == null ? null : player.AudioSource;
             return source != null && source.clip == info.AudioClip ? source : null;
         }
+        static int WindowStart(int total, int index, int count)
+        {
+            return Math.Max(0, Math.Min(index - count / 2, total - count));
+        }
+
+        Song[] CaptureSessionQueue(MusicService service, GameAudioInfo info, Song currentSong, out int currentIndex)
+        {
+            sessionRows.Clear();
+            sessionIds.Clear();
+            var native = service.CurrentPlayList;
+            int index = 0;
+            while (index < native.Count && (native[index] == null || native[index].UUID != info.UUID)) index++;
+            if (index < native.Count)
+            {
+                int start = WindowStart(native.Count, index, SessionQueueLimit);
+                int end = Math.Min(native.Count, start + SessionQueueLimit);
+                for (int i = start; i < end; i++)
+                {
+                    var item = native[i];
+                    Song song;
+                    if (IsCloud(item) && nativeSongs.TryGetValue(item.UUID, out song) && sessionIds.Add(song.id)) sessionRows.Add(song);
+                }
+            }
+            else if (queue != null)
+            {
+                // The game can transiently clear or replace its native list while switching songs.
+                index = Array.FindIndex(queue, s => s != null && s.id == currentSong.id);
+                if (index >= 0)
+                {
+                    int start = WindowStart(queue.Length, index, SessionQueueLimit);
+                    int end = Math.Min(queue.Length, start + SessionQueueLimit);
+                    for (int i = start; i < end; i++)
+                        if (queue[i] != null && sessionIds.Add(queue[i].id)) sessionRows.Add(queue[i]);
+                }
+            }
+            if (sessionRows.Count == 0) sessionRows.Add(currentSong);
+            currentIndex = sessionRows.FindIndex(s => s.id == currentSong.id);
+            if (sessionSnapshot == null || !sessionRows.SequenceEqual(sessionSnapshot)) sessionSnapshot = sessionRows.ToArray();
+            return sessionSnapshot;
+        }
+
+        void WriteSessionQueue(PlaybackSession record, Song[] snapshot, int currentIndex)
+        {
+            if (!ReferenceEquals(snapshot, encodedSnapshot))
+            {
+                encodedQueue = JsonConvert.SerializeObject(snapshot);
+                encodedSnapshot = snapshot;
+            }
+            record.QueueJson = encodedQueue;
+            int count = snapshot.Length;
+            lock (sessionWriteGate) PlaybackSessionStore.Write(sessionPath, record, delegate {
+                if (count <= 1) return null;
+                count /= 2;
+                return JsonConvert.SerializeObject(new ArraySegment<Song>(snapshot, WindowStart(snapshot.Length, currentIndex, count), count));
+            });
+        }
+
         void SavePlaybackSession(bool force)
         {
             if (sessionClosed || sessionApplying || sessionPath == null || restorePlayback == null || !restorePlayback.Value) return;
@@ -157,25 +221,13 @@ namespace ChillNeteasePlaylist
                 if (!force && sessionWrites.IsBusy) return;
                 Song currentSong;
                 if (!nativeSongs.TryGetValue(info.UUID, out currentSong)) return;
-                var list = new List<Song>(); var ids = new HashSet<string>();
-                foreach (var item in service.CurrentPlayList)
-                {
-                    Song song;
-                    if (IsCloud(item) && nativeSongs.TryGetValue(item.UUID, out song) && ids.Add(item.UUID)) list.Add(song);
-                    if (list.Count >= 1999) break;
-                }
-                if (list.Count == 0 && queue != null)
-                    foreach (var song in queue) { string key = CloudPrefix + Convert.ToString(song.id, CultureInfo.InvariantCulture); if (ids.Add(key)) list.Add(song); if (list.Count >= 1999) break; }
-                if (ids.Add(info.UUID)) list.Insert(0, currentSong);
+                int currentIndex;
+                Song[] snapshot = CaptureSessionQueue(service, info, currentSong, out currentIndex);
                 var record = new PlaybackSession { Provider = LyricProvider, CurrentId = Convert.ToString(currentSong.id, CultureInfo.InvariantCulture), PlaylistId = Convert.ToString(selectedPlaylistId, CultureInfo.InvariantCulture), PlaylistTitle = selectedPlaylistTitle,
                     QueueJson = "[]", Seconds = source.time, Duration = source.clip.length, Paused = sessionPauseOverride == null ? !source.isPlaying : sessionPauseOverride(!source.isPlaying), UpdatedUtcTicks = DateTime.UtcNow.Ticks };
                 sessionKey = info.UUID;
                 sessionHasPlayed = true;
-                var snapshot=list.ToArray();
-                sessionWrites.Enqueue(delegate {
-                    record.QueueJson=JsonConvert.SerializeObject(snapshot);
-                    lock(sessionWriteGate) PlaybackSessionStore.Write(sessionPath,record);
-                });
+                sessionWrites.Enqueue(delegate { WriteSessionQueue(record, snapshot, currentIndex); });
             }
             catch (Exception) { Logger.LogWarning("播放会话暂时无法保存；音乐播放不受影响。"); }
         }

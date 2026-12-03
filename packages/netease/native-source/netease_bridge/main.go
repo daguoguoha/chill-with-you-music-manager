@@ -182,13 +182,12 @@ func refreshLogin(persist bool) C.int {
 	// 提取 VIP 类型
 	if vipType, err := jsonparser.GetInt(resp, "profile", "vipType"); err == nil {
 		currentVipType = int(vipType)
-		log.Printf("[NeteaseRefreshLogin] VipType: %d", currentVipType)
 	} else {
 		currentVipType = 0
 		log.Printf("[NeteaseRefreshLogin] Could not extract vipType: %s", err.Error())
 	}
 
-	log.Printf("[NeteaseRefreshLogin] Success, user: %s (ID: %d, VIP: %d)", user.Nickname, user.UserId, currentVipType)
+	log.Print("[NeteaseRefreshLogin] Success")
 	return 1
 }
 
@@ -845,138 +844,53 @@ func NeteaseGetUserPlaylists(limit C.int, offset C.int) *C.char {
 //
 //export NeteaseGetPlaylistDetail
 func NeteaseGetPlaylistDetail(playlistId C.longlong) *C.char {
+	lastError = ""
 	if !initialized {
 		lastError = "Not initialized"
 		return nil
 	}
 
-	// 调用歌单详情 API
-	playlistDetail := service.PlaylistDetailService{
-		Id: strconv.FormatInt(int64(playlistId), 10),
-	}
-	code, response := playlistDetail.PlaylistDetail()
-	if code != 200 {
-		lastError = "PlaylistDetail API returned code: " + strconv.FormatFloat(code, 'f', 0, 64)
+	detail, songs, err := fetchPlaylist(int64(playlistId), false)
+	if err != nil {
+		lastError = err.Error()
 		return nil
 	}
-
-	// 解析歌单基本信息
-	var result struct {
+	result := struct {
 		ID        int64      `json:"id"`
 		Name      string     `json:"name"`
 		SongCount int        `json:"songCount"`
 		CoverUrl  string     `json:"coverUrl"`
 		CreatorId int64      `json:"creatorId"`
 		Songs     []SongInfo `json:"songs"`
-	}
-
-	if id, err := jsonparser.GetInt(response, "playlist", "id"); err == nil {
-		result.ID = id
-	}
-	if name, err := jsonparser.GetString(response, "playlist", "name"); err == nil {
-		result.Name = name
-	}
-	if trackCount, err := jsonparser.GetInt(response, "playlist", "trackCount"); err == nil {
-		result.SongCount = int(trackCount)
-	}
-	if coverUrl, err := jsonparser.GetString(response, "playlist", "coverImgUrl"); err == nil {
-		result.CoverUrl = coverUrl
-	}
-	if creatorId, err := jsonparser.GetInt(response, "playlist", "userId"); err == nil {
-		result.CreatorId = creatorId
-	}
-
-	// 解析歌曲列表
-	_, _ = jsonparser.ArrayEach(response, func(value []byte, dataType jsonparser.ValueType, offset int, err error) {
-		var song SongInfo
-		if id, err := jsonparser.GetInt(value, "id"); err == nil {
-			song.ID = id
-		}
-		if name, err := jsonparser.GetString(value, "name"); err == nil {
-			song.Name = name
-		}
-		if dt, err := jsonparser.GetInt(value, "dt"); err == nil {
-			song.Duration = float64(dt) / 1000.0
-		}
-
-		// 艺术家
-		_, _ = jsonparser.ArrayEach(value, func(ar []byte, dataType jsonparser.ValueType, offset int, err error) {
-			if name, err := jsonparser.GetString(ar, "name"); err == nil {
-				song.Artists = append(song.Artists, name)
-			}
-		}, "ar")
-
-		// 专辑
-		if albumName, err := jsonparser.GetString(value, "al", "name"); err == nil {
-			song.Album = albumName
-		}
-		if albumId, err := jsonparser.GetInt(value, "al", "id"); err == nil {
-			song.AlbumID = albumId
-		}
-		if coverUrl, err := jsonparser.GetString(value, "al", "picUrl"); err == nil {
-			song.CoverUrl = coverUrl
-		}
-
-		result.Songs = append(result.Songs, song)
-	}, "playlist", "tracks")
-
+	}{detail.ID, detail.Name, *detail.Count, detail.Cover, detail.CreatorID, songs}
 	jsonBytes, err := json.Marshal(result)
 	if err != nil {
-		lastError = "Failed to marshal playlist detail: " + err.Error()
+		lastError = "Failed to marshal playlist detail"
 		return nil
 	}
-
 	return C.CString(string(jsonBytes))
 }
 
-// NeteaseGetPlaylistSongs 获取指定歌单的歌曲
-// playlistId: 歌单 ID
-// getAll: 1 = 获取全部歌曲, 0 = 只获取第一页
-// 返回: JSON 数组字符串，包含歌曲信息
+// NeteaseGetPlaylistSongs returns an array on success, or nil on failure.
+// getAll: 1 fetches every track, 0 returns only the detail payload's tracks.
 //
 //export NeteaseGetPlaylistSongs
 func NeteaseGetPlaylistSongs(playlistId C.longlong, getAll C.int) *C.char {
+	lastError = ""
 	if !initialized {
 		lastError = "Not initialized"
 		return nil
 	}
-
-	codeType, songs := netease.FetchSongsOfPlaylist(int64(playlistId), getAll == 1)
-	if codeType != 0 { // Success = 0
-		lastError = "FetchSongsOfPlaylist failed with code: " + strconv.Itoa(int(codeType))
-		return nil
-	}
-
-	// 转换为 SongInfo 格式
-	result := make([]SongInfo, len(songs))
-	for i, s := range songs {
-		artists := make([]string, len(s.Artists))
-		for j, a := range s.Artists {
-			artists[j] = a.Name
-		}
-
-		coverUrl := ""
-		if s.Album.PicUrl != "" {
-			coverUrl = s.Album.PicUrl
-		}
-
-		result[i] = SongInfo{
-			ID:       s.Id,
-			Name:     s.Name,
-			Duration: s.Duration.Seconds(), // time.Duration 转秒
-			Artists:  artists,
-			Album:    s.Album.Name,
-			AlbumID:  s.Album.Id,
-			CoverUrl: coverUrl,
-		}
-	}
-
-	jsonBytes, err := json.Marshal(result)
+	_, songs, err := fetchPlaylist(int64(playlistId), getAll == 1)
 	if err != nil {
-		lastError = "Failed to marshal playlist songs: " + err.Error()
+		lastError = err.Error()
 		return nil
 	}
-
+	jsonBytes, err := json.Marshal(songs)
+	if err != nil {
+		lastError = "Failed to marshal playlist songs"
+		return nil
+	}
 	return C.CString(string(jsonBytes))
 }
 

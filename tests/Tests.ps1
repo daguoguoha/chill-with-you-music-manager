@@ -27,13 +27,13 @@ function Test([string]$Name,[scriptblock]$Body) {
     catch {$results.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message});Write-Output ('FAIL '+$Name+' '+$_.Exception.Message);throw}
 }
 try {
-    Test '无需游戏即可校验五个平台、进度和倍速插件' {
+    Test '无需游戏即可校验全部随包模块' {
         $status=Call Status '' ''
         Assert ($status.Ok -and $status.Plugins.Count -eq $catalog.Plugins.Count) '插件数量不正确'
         foreach($p in $catalog.Plugins){$r=Call Verify '' $p.Id;Assert $r.Ok $r.Message}
     }
     $game=Game '五平台共存 中文路径'
-    Test '五个平台全新安装共存及完整文件校验' {
+    Test '全部模块全新安装共存及完整文件校验' {
         foreach($p in $catalog.Plugins){
             $r=Call Install $game $p.Id;Assert $r.Ok $r.Message
             foreach($t in $p.Targets){Assert ((Hash (Join-Path $game $t.Path)) -eq $t.Hash) ('文件错误 '+$t.Path)}
@@ -47,7 +47,7 @@ try {
     New-Item -ItemType Directory -Path (Split-Path -Parent $sentinel) -Force | Out-Null
     [IO.File]::WriteAllText($sentinel,'test sentinel only, no credentials')
     $sentinelHash=Hash $sentinel
-    Test '五平台停用、启用、撤回及账号标记保留' {
+    Test '全部模块停用、启用、撤回及账号标记保留' {
         foreach($p in $catalog.Plugins) {
             $r=Call Disable $game $p.Id;Assert $r.Ok $r.Message
             Assert (-not(Test-Path -LiteralPath (Join-Path $game $p.Primary))) '停用失败'
@@ -122,6 +122,24 @@ try {
         Move-Item -LiteralPath $conflict -Destination (Join-Path $sandbox 'conflict.disabled')
         $r=Call Enable $game bilibili;Assert $r.Ok $r.Message
     }
+    Test '旧 QQ 插件的 F9 冲突仅影响 QQ 官方页，保留旧文件并支持停用和撤回' {
+        $qq=@($catalog.Plugins | Where-Object Id -eq qqofficial)[0]
+        $legacy=Join-Path $game 'BepInEx\plugins\other\ChillQQMusicPlaylist.dll'
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $legacy))
+        [IO.File]::WriteAllText($legacy,'test marker')
+        $status=Call Status $game ''
+        Assert (@($status.Plugins | Where-Object {$_.Id -eq 'qqofficial' -and $_.Conflict}).Count -eq 1) '未提示新旧 F9 冲突'
+        Assert (-not @($status.Plugins | Where-Object {$_.Id -ne 'qqofficial' -and $_.Conflict}).Count) '错误阻止其他平台'
+        $r=Call Install $game qqofficial;Assert (-not $r.Ok) '未拦截新旧同时启用'
+        $r=Call Disable $game qqofficial;Assert $r.Ok $r.Message
+        $r=Call Enable $game qqofficial;Assert (-not $r.Ok) '未拦截重新启用'
+        $r=Call Undo $game qqofficial;Assert (-not $r.Ok) '撤回启用了冲突的插件'
+        $r=Call Install $game speed;Assert $r.Ok $r.Message
+        Assert ([IO.File]::ReadAllText($legacy) -ceq 'test marker') '修改了旧插件'
+        Move-Item -LiteralPath $legacy -Destination ($legacy+'.disabled')
+        $r=Call Undo $game qqofficial;Assert $r.Ok $r.Message
+        Assert (Test-Path -LiteralPath (Join-Path $game $qq.Primary)) '未恢复官方页模块'
+    }
     Test '非标准目录重复 DLL 检测' {
         $duplicate=Join-Path $game 'BepInEx\plugins\other\ChillBilibiliPlaylist.dll'
         Copy-Item -LiteralPath (Join-Path $game $bilibili.Primary) -Destination $duplicate
@@ -189,6 +207,22 @@ try {
     }
     if($PreviousPackage) {
         $old=Get-Content -LiteralPath (Join-Path $PreviousPackage 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        Test '从 v2.0.4 增装 QQ 官方页并撤回，原平台与记录保留' {
+            $prior=Game '旧管理器增装官方页'
+            $previousNetease=@($old.Plugins | Where-Object Id -eq netease)[0]
+            $official=@($catalog.Plugins | Where-Object Id -eq qqofficial)[0]
+            $r=Call Install $prior netease $PreviousPackage;Assert $r.Ok $r.Message
+            $original=Hash (Join-Path $prior $previousNetease.Primary)
+            $marker=Join-Path $prior 'BepInEx\config\qqofficial-fixture.cfg'
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $marker))
+            [IO.File]::WriteAllText($marker,'previous configuration marker')
+            $r=Call Install $prior qqofficial;Assert $r.Ok $r.Message
+            Assert ((Hash (Join-Path $prior $official.Primary)) -eq $official.Targets[0].Hash) '新模块没有正确安装'
+            $r=Call Undo $prior qqofficial;Assert $r.Ok $r.Message
+            Assert (-not (Test-Path -LiteralPath (Join-Path $prior $official.Primary))) '新模块没有撤回'
+            Assert ((Hash (Join-Path $prior $previousNetease.Primary)) -eq $original) '更改了旧网易云插件'
+            Assert ([IO.File]::ReadAllText($marker) -ceq 'previous configuration marker') '更改了现有配置标记'
+        }
         foreach($provider in @('netease','kugou','bilibili','ximalaya','saltplayer')) {
             Test ($provider+' 旧版升级、完整解码依赖、撤回和账号保留') {
                 $upgrade=Game ($provider+'旧版升级')

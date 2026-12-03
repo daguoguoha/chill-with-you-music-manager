@@ -162,11 +162,15 @@ namespace ChillKuGouPlaylist
         public static string UserPlaylists()
         {
             if (!IsLoggedIn) throw new InvalidOperationException("请先用酷狗音乐 App 扫码登录。");
-            var result = new List<Playlist>(); var seen = new HashSet<string>(); int received = 0;
+            return ReadUserPlaylists(page => Api("/v7/get_all_list", Params("plat", "1", "userid", Text(account["userid"]), "token", Text(account["token"])),
+                new JObject { { "userid", account["userid"] }, { "token", account["token"] }, { "total_ver", 979 }, { "type", 2 }, { "page", page }, { "pagesize", 100 } }, "cloudlist.service.kugou.com"));
+        }
+        internal static string ReadUserPlaylists(Func<int, JObject> getPage)
+        {
+            var result = new List<Playlist>(); var seen = new HashSet<string>(); int received = 0; long total = 0;
             for (int page = 1; page <= 100; page++)
             {
-                JObject r = Api("/v7/get_all_list", Params("plat", "1", "userid", Text(account["userid"]), "token", Text(account["token"])),
-                    new JObject { { "userid", account["userid"] }, { "token", account["token"] }, { "total_ver", 979 }, { "type", 2 }, { "page", page }, { "pagesize", 100 } }, "cloudlist.service.kugou.com");
+                JObject r = getPage(page);
                 JToken data = r["data"]; JArray rows = data as JArray ?? (data == null ? null : (data["info"] as JArray ?? data["lists"] as JArray ?? data["list"] as JArray));
                 if (rows == null) throw new InvalidOperationException("酷狗歌单结构已变化，请反馈版本和错误信息。");
                 received += rows.Count;
@@ -177,8 +181,18 @@ namespace ChillKuGouPlaylist
                     else id = Rules.PlaylistId(global);
                     if (!string.IsNullOrEmpty(id) && seen.Add(id)) result.Add(new Playlist { id = id, name = Text(row["name"]), songCount = (int)Number(row["count"] ?? row["song_count"]) });
                 }
-                long total = data is JObject ? Number(data["total"] ?? data["count"]) : 0;
-                if ((total > 0 && received >= total) || rows.Count < 100) return JsonConvert.SerializeObject(new UserPlaylists { created = result });
+                long reported = data is JObject ? Number(data["total"] ?? data["count"]) : 0;
+                if (reported > 0)
+                {
+                    if (total > 0 && total != reported) throw new InvalidOperationException("歌单在读取期间发生变化，请重新读取。");
+                    total = reported;
+                }
+                if (rows.Count == 0 && received < total) throw new InvalidOperationException("酷狗只返回部分歌单，请重新读取。");
+                if ((total > 0 && received >= total) || (total <= 0 && rows.Count < 100))
+                {
+                    if (received > 0 && result.Count == 0) throw new InvalidOperationException("酷狗返回的歌单缺少可识别的 ID，请检查接口版本。");
+                    return JsonConvert.SerializeObject(new UserPlaylists { created = result });
+                }
                 if (page == 100) throw new InvalidOperationException("歌单数量超过上限，请缩小收藏范围。");
             }
             throw new InvalidOperationException("歌单分页未完成。");
@@ -186,7 +200,11 @@ namespace ChillKuGouPlaylist
         public static List<Song> Playlist(string id)
         {
             bool mine = id != null && System.Text.RegularExpressions.Regex.IsMatch(id, @"^mine:\d+:\d+$");
-            if (!mine && Rules.PlaylistId(id) != id) throw new InvalidOperationException("歌单 ID 无效。");
+            if (!mine)
+            {
+                id = Rules.PlaylistId(id);
+                if (id == null) throw new InvalidOperationException("歌单 ID 无效。");
+            }
             var result = new List<Song>(); var seen = new HashSet<string>(); int received = 0; long total = -1;
             for (int page = 1; page <= 100; page++)
             {
@@ -226,6 +244,7 @@ namespace ChillKuGouPlaylist
                 if ((total > 0 && received >= total) || rows.Count == 0 || (total <= 0 && rows.Count < 100))
                 {
                     if (total > 0 && received < total) throw new InvalidOperationException("酷狗只返回部分歌曲，请重新读取。");
+                    if (received > 0 && result.Count == 0) throw new InvalidOperationException("歌单有条目，但酷狗未返回可识别的歌曲信息。");
                     foreach (Song s in result) knownSongs[s.id] = s;
                     return result;
                 }

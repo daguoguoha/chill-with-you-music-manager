@@ -131,7 +131,7 @@ namespace ChillXimalayaPlaylist
         {
             if(!IsLoggedIn)throw new InvalidOperationException("请先用喜马拉雅 App 扫码登录。");
             var result=new List<Playlist>{new Playlist{id="likes",name="喜欢的声音",songCount=0}};var seen=new HashSet<string>();
-            bool complete=false;
+            bool complete=false;int received=0;
             for(int page=1;page<=200;page++)
             {
                 JObject data=NeedData(Web("/revision/my/getSubscriptionSynthesize?pageNum="+page+"&pageSize=50"));
@@ -139,11 +139,28 @@ namespace ChillXimalayaPlaylist
                 int added=0;
                 foreach(JObject row in rows.OfType<JObject>())
                 {long id=Number(row["id"]);if(id>0 && seen.Add("album:"+id)){result.Add(new Playlist{id="album:"+id,name=Text(row["title"]),songCount=(int)Math.Min(int.MaxValue,Number(row["trackCount"]))});added++;}}
-                if(rows.Count==0 || (data["totalCount"]!=null && page*50>=Number(data["totalCount"])) || (data["totalCount"]==null && rows.Count<50)){complete=true;break;}
-                if(added==0)throw new InvalidOperationException("订阅分页重复，请稍后重试。");Thread.Sleep(200);
+                received+=rows.Count;
+                if(!HasMoreRows(data,page,received,rows.Count)){complete=true;break;}
+                if(added==0)throw new InvalidOperationException("订阅分页未完成，请稍后重试。");Thread.Sleep(200);
             }
             if(!complete)throw new InvalidOperationException("订阅超过 10000 个，请直接导入目标专辑。");
             return JsonConvert.SerializeObject(new UserPlaylists{created=result});
+        }
+        internal static bool HasMoreRows(JObject data,int page,int received,int rowsOnPage)
+        {
+            JToken more=data["hasMore"];
+            if(more!=null && more.Type!=JTokenType.Null)
+            {
+                bool flag;
+                if(bool.TryParse(Text(more),out flag))return flag;
+                if(Text(more)=="1")return true;
+                if(Text(more)=="0")return false;
+                throw new InvalidOperationException("喜马拉雅分页状态无效。");
+            }
+            long count;
+            if(long.TryParse(Text(data["maxPageId"]),out count) && count>=0)return page<count;
+            if(long.TryParse(Text(data["totalCount"]),out count) && count>=0)return received<count;
+            return rowsOnPage>=50;
         }
         static string ResolveShort(string id)
         {
@@ -184,28 +201,29 @@ namespace ChillXimalayaPlaylist
                     JObject info=data["albumPageMainInfo"] as JObject;
                     if(info==null)throw new InvalidOperationException("专辑信息结构已变化。");title=Text(info["albumTitle"]);
                 }
-                bool useWeb=false;
+                bool useWeb=false;int received=0;
                 for(int page=1;page<=200;page++)
                 {
                     JObject data;JArray rows;bool more;
                     if(likes)
                     {
                         data=NeedData(Web("/revision/my/getLikeTracks?pageNum="+page+"&pageSize=50"));rows=data["tracksList"] as JArray;
-                        more=data["hasMore"]!=null ? Flag(data["hasMore"]) : page*50<Number(data["totalCount"]);
+                        more=rows!=null && HasMoreRows(data,page,received+rows.Count,rows.Count);
                     }
                     else
                     {
                         data=null;rows=null;more=false;
                         if(!useWeb)
                         {
-                            try{data=NeedData(Request("https://mobile.ximalaya.com/mobile/v1/album/track/?albumId="+album+"&pageSize=50&pageId="+page,cookies,false,false,false));rows=data["list"] as JArray;more=page<Number(data["maxPageId"]);}
+                            try{data=NeedData(Request("https://mobile.ximalaya.com/mobile/v1/album/track/?albumId="+album+"&pageSize=50&pageId="+page,cookies,false,false,false));rows=data["list"] as JArray;more=rows!=null && HasMoreRows(data,page,received+rows.Count,rows.Count);}
                             catch(InvalidOperationException){if(page!=1)throw;useWeb=true;}
                             if(page==1 && (rows==null || rows.Count==0))useWeb=true;
                         }
                         if(useWeb)
-                        {data=NeedData(Web("/revision/play/v1/show?id="+album+"&num="+page+"&sort=0&size=50&ptype=0"));rows=data["tracksAudioPlay"] as JArray;if(data["hasMore"]==null)throw new InvalidOperationException("专辑分页结构已变化。");more=Flag(data["hasMore"]);}
+                        {data=NeedData(Web("/revision/play/v1/show?id="+album+"&num="+page+"&sort=0&size=50&ptype=0"));rows=data["tracksAudioPlay"] as JArray;more=rows!=null && HasMoreRows(data,page,received+rows.Count,rows.Count);}
                     }
                     if(rows==null)throw new InvalidOperationException("声音列表结构已变化。");
+                    received+=rows.Count;
                     int added=0;
                     foreach(JObject row in rows.OfType<JObject>()){Song song=Track(row);if(song!=null && seen.Add(song.id)){result.Add(song);added++;}}
                     if(!more){complete=true;break;}

@@ -25,12 +25,19 @@ namespace ChillPlaybackSpeed
         ConfigEntry<float> rate;
         ConfigEntry<bool> speedEnabled;
         bool visible, wasDown, failed;
-        GUIStyle windowStyle, textStyle, captionStyle, buttonStyle, selectedStyle;
+        GUIStyle windowStyle, textStyle, captionStyle, buttonStyle, selectedStyle, presetText;
+        Font interfaceFont;
+        bool ownsFont;
+        static readonly float[] presets = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f };
         readonly List<Texture2D> surfaces = new List<Texture2D>();
-        Rect rect = new Rect(490, 270, 620, 310);
+        Rect rect = new Rect(550, 44, 500, 404);
         string hint = "播放六个平台的音频后生效。";
         AudioSource reportedSource;
         float reportedPitch;
+        public bool MusicPanelOpen { get { return visible; } }
+
+        public void SetMusicPanelOpen(bool open) { visible = open; }
+
         void Awake()
         {
             instance = this;
@@ -53,7 +60,7 @@ namespace ChillPlaybackSpeed
         internal void Tick()
         {
             bool down = SpeedRuntimeHost.F5Down();
-            if (down && !wasDown) visible = !visible;
+            if (down && !wasDown) SetMusicPanelOpen(!MusicPanelOpen);
             wasDown = down;
         }
         internal void ApplySpeed()
@@ -81,12 +88,18 @@ namespace ChillPlaybackSpeed
         void EnsureUI()
         {
             if (textStyle != null) return;
-            textStyle = new GUIStyle(GUI.skin.label); textStyle.fontSize = 21; textStyle.normal.textColor = GameTheme.Ink; textStyle.wordWrap = true;
+            interfaceFont = GameTheme.InterfaceFont(out ownsFont);
+            textStyle = new GUIStyle(); textStyle.font = interfaceFont; textStyle.fontSize = 27; textStyle.fontStyle = FontStyle.Normal;
+            textStyle.alignment = TextAnchor.MiddleLeft; textStyle.normal.textColor = GameTheme.Ink;
             captionStyle = new GUIStyle(textStyle); captionStyle.fontSize = 15; captionStyle.normal.textColor = GameTheme.Muted;
-            windowStyle = new GUIStyle(GUI.skin.window); windowStyle.normal.background = Surface(GameTheme.Window); windowStyle.onNormal.background = windowStyle.normal.background;
-            buttonStyle = new GUIStyle(GUI.skin.button); buttonStyle.fontSize = 17; buttonStyle.normal.textColor = GameTheme.Ink;
+            captionStyle.fontStyle = FontStyle.Normal; captionStyle.wordWrap = true;
+            windowStyle = new GUIStyle(); windowStyle.normal.background = Surface(GameTheme.Window);
+            buttonStyle = new GUIStyle(); buttonStyle.font = interfaceFont; buttonStyle.fontSize = 16;
+            buttonStyle.alignment = TextAnchor.MiddleCenter; buttonStyle.border = new RectOffset(8, 8, 8, 8);
+            buttonStyle.normal.textColor = buttonStyle.hover.textColor = buttonStyle.active.textColor = GameTheme.Ink;
             buttonStyle.normal.background = Surface(GameTheme.Button); buttonStyle.hover.background = Surface(GameTheme.Hover); buttonStyle.active.background = Surface(GameTheme.Selected);
             selectedStyle = new GUIStyle(buttonStyle); selectedStyle.normal.background = buttonStyle.active.background;
+            presetText = new GUIStyle(captionStyle); presetText.alignment = TextAnchor.MiddleCenter; presetText.normal.textColor = GameTheme.Ink;
         }
         internal void Draw()
         {
@@ -96,31 +109,44 @@ namespace ChillPlaybackSpeed
             {
                 float scale = Math.Max(0.35f, Math.Min(Screen.width/1600f,Screen.height/900f)); GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1)); GUI.depth = -100;
                 EnsureUI(); rect.x = Mathf.Clamp(rect.x,0,Mathf.Max(0,Screen.width/scale-rect.width)); rect.y = Mathf.Clamp(rect.y,0,Mathf.Max(0,Screen.height/scale-rect.height));
-                rect = GUI.Window(186050,rect,DrawWindow,"",windowStyle);
+                rect = GUI.Window(186050,rect,DrawWindow,"",GUIStyle.none);
             }
             finally { GUI.matrix = oldMatrix; GUI.depth = oldDepth; }
         }
         void SetRate(float value) { rate.Value = SpeedController.Rate(value); Config.Save(); ApplySpeed(); Logger.LogInfo("播放倍速已保存：" + DisplayRate()); }
         void DrawWindow(int id)
         {
-            GUI.Label(new Rect(24,18,440,35),"播放倍速  ·  " + DisplayRate(),textStyle);
-            if (GUI.Button(new Rect(520,16,76,32),"收起 F5",buttonStyle)) visible = false;
-            GUI.Label(new Rect(24,61,570,28),hint,captionStyle);
-            float[] presets = {0.5f,0.75f,1f,1.25f,1.5f,1.75f,2f};
+            GameTheme.FindSprites();
+            Rect background = new Rect(0, 0, rect.width, rect.height);
+            if (!GameTheme.Draw(background, "t_ui_back", true)) GUI.Box(background, "", windowStyle);
+            GUI.Label(new Rect(20,12,410,42),"播放倍速",textStyle);
+            if (GameTheme.Action(new Rect(456,12,28,28),new GUIContent("×","收起 F5"),"t_ui_close","t_ui_close_active",buttonStyle,null,false)) SetMusicPanelOpen(false);
+            GameTheme.Draw(new Rect(0,63,500,2),"t_ui_back_bar",false);
+            GUI.Label(new Rect(20,79,300,36),"当前速度   "+DisplayRate(),textStyle);
+            if(GUI.Button(new Rect(361,82,119,33),speedEnabled.Value?"倍速：开":"倍速：关",buttonStyle))
+            { speedEnabled.Value=!speedEnabled.Value; Config.Save(); ApplySpeed(); }
+            GUI.Label(new Rect(20,121,460,26),hint,captionStyle);
             for(int i=0;i<presets.Length;i++)
-                if(GUI.Button(new Rect(24+i*82,103,76,42),presets[i].ToString("0.##",CultureInfo.InvariantCulture)+"×",Math.Abs(rate.Value-presets[i])<0.001f?selectedStyle:buttonStyle)) SetRate(presets[i]);
-            if(GUI.Button(new Rect(24,163,108,38),"− 0.05",buttonStyle)) SetRate(rate.Value-0.05f);
-            if(GUI.Button(new Rect(145,163,108,38),"+ 0.05",buttonStyle)) SetRate(rate.Value+0.05f);
-            if(GUI.Button(new Rect(267,163,142,38),"恢复 1×",buttonStyle)) SetRate(1);
-            if(GUI.Button(new Rect(423,163,173,38),speedEnabled.Value?"倍速：开":"倍速：关",buttonStyle)) { speedEnabled.Value=!speedEnabled.Value; Config.Save(); ApplySpeed(); }
-            GUI.Label(new Rect(24,222,572,64),"切歌和重启保留选择。仅作用于六平台音频。\n当前使用原生变速，音调也会变化。歌词跟随实际播放位置。",captionStyle);
-            GUI.DragWindow(new Rect(0,0,510,55));
+            {
+                bool selected = Math.Abs(rate.Value-presets[i])<0.001f;
+                Rect option = new Rect(20+(i%4)*117,162+(i/4)*44,107,36);
+                GUIContent label = new GUIContent(presets[i].ToString("0.##",CultureInfo.InvariantCulture)+"×");
+                string sprite = selected ? "t_ui_letterbutton_active" : "t_ui_letterbutton";
+                if(GameTheme.Action(option,label,sprite,"t_ui_letterbutton_active",selected?selectedStyle:buttonStyle,presetText,true)) SetRate(presets[i]);
+            }
+            if(GUI.Button(new Rect(20,262,107,36),"− 0.05",buttonStyle)) SetRate(rate.Value-0.05f);
+            if(GUI.Button(new Rect(137,262,107,36),"+ 0.05",buttonStyle)) SetRate(rate.Value+0.05f);
+            if(GUI.Button(new Rect(254,262,107,36),"恢复 1×",buttonStyle)) SetRate(1);
+            GameTheme.Draw(new Rect(0,318,500,2),"t_ui_back_bar",false);
+            GUI.Label(new Rect(20,329,460,61),"音调随倍速改变。切歌和重启后保留设置。",captionStyle);
+            GUI.DragWindow(new Rect(0,0,449,63));
         }
         void OnDestroy()
         {
             controller.Release(); if(harmony!=null) harmony.UnpatchSelf();
             if(instance==this) instance=null; if(host!=null) Destroy(host.gameObject);
             foreach(var texture in surfaces) if(texture!=null) Destroy(texture);
+            if (ownsFont && interfaceFont != null) Destroy(interfaceFont);
         }
     }
     public sealed class SpeedRuntimeHost : MonoBehaviour

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -81,11 +82,15 @@ func newSongClient(jar http.CookieJar, desktop bool) *http.Client {
 }
 
 func postSongForm(client *http.Client, endpoint string, data map[string]string) (float64, []byte, error) {
+	return postNeteaseForm(context.Background(), client, endpoint, data, 1024*1024)
+}
+
+func postNeteaseForm(ctx context.Context, client *http.Client, endpoint string, data map[string]string, limit int64) (float64, []byte, error) {
 	form := url.Values{}
 	for key, value := range data {
 		form.Set(key, value)
 	}
-	request, err := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return 0, nil, &songRequestError{Kind: "RESPONSE"}
 	}
@@ -100,11 +105,11 @@ func postSongForm(client *http.Client, endpoint string, data map[string]string) 
 	if response.StatusCode != http.StatusOK {
 		return float64(response.StatusCode), nil, nil
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, 1024*1024+1))
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return 0, nil, safeSongRequestError(err)
 	}
-	if len(body) > 1024*1024 {
+	if int64(len(body)) > limit {
 		return 0, nil, &songRequestError{Kind: "RESPONSE"}
 	}
 	var status struct {

@@ -70,6 +70,32 @@ namespace ChillNeteasePlaylist
             PlaybackSessionStore.Write(Path.Combine(BepInEx.Paths.ConfigPath, "ChillPlaybackSession", "last.json"), original);
             var plugin = new Plugin(); Instance = plugin; plugin.SetupPlaybackSession(); plugin.sessionReading.Wait(3000); return plugin;
         }
+        static void LargeQueueRoundTrip(int count, int currentId, int expectedCount, bool emptyNative, string titleSuffix)
+        {
+            var original = Boot("netease", false);
+            original.songs.Clear();
+            for (int i = 1; i <= count; i++) original.songs.Add(new Song { id = i, name = "Track " + i + titleSuffix });
+            original.RegisterNativePlaylist();
+            original.NativePlayFromPanel(original.songs.ToArray(), currentId - 1);
+            if (emptyNative) original.NativeService.CurrentPlayList.Clear();
+            KanKikuchi.AudioManager.MusicManager.Current.Player.AudioSource.time = 47;
+            original.ClosePlaybackSession();
+            Check(new FileInfo(original.sessionPath).Length <= PlaybackSessionStore.MaxBytes, "queue file stays inside the size limit");
+
+            var restored = new Plugin(); Instance = restored;
+            restored.SetupPlaybackSession(); restored.sessionReading.Wait(3000);
+            restored.Frame(.2f); restored.Frame(.6f); restored.Frame(.2f); restored.Frame(.2f);
+            Check(restored.NativeService.PlayingMusic.UUID == "netease:" + currentId &&
+                KanKikuchi.AudioManager.MusicManager.Current.Player.AudioSource.time == 47, "large queue resumes at the saved song and second");
+            if (expectedCount > 0) Check(restored.songs.Count == expectedCount, "retains the expected number of tracks");
+            else Check(restored.songs.Count < count && restored.songs.Count > 2, "oversized metadata uses a bounded window");
+            int index = restored.songs.FindIndex(s => s.id == currentId);
+            Check(index > 0 && index + 1 < restored.songs.Count && restored.songs[index - 1].id == currentId - 1 &&
+                restored.songs[index + 1].id == currentId + 1, "preserves the preceding and following track");
+            for (int i = 1; i < restored.songs.Count; i++)
+                if (restored.songs[i].id != restored.songs[i - 1].id + 1) throw new Exception("Queue order changed");
+            restored.ClosePlaybackSession();
+        }
         internal static void Run()
         {
             UnityEngine.Time.realtimeSinceStartup = 0;
@@ -120,6 +146,10 @@ namespace ChillNeteasePlaylist
             p = Boot("netease", false); p.Frame(.2f); p.Frame(.2f); p.Frame(.6f); p.Frame(.2f); p.Frame(.2f);
             p.NativeService.PlayingMusic = new Bulbul.GameAudioInfo { UUID = "game:original" }; SessionAfterTrack(); p.sessionWrites.Flush(3000);
             Check(PlaybackSessionStore.Read(p.sessionPath).Provider == "game", "selecting original game music suppresses stale cloud resume");
+            LargeQueueRoundTrip(3000, 2500, 3000, false, "");
+            LargeQueueRoundTrip(3000, 2500, 3000, true, "");
+            LargeQueueRoundTrip(14000, 12000, 10000, false, "");
+            LargeQueueRoundTrip(3000, 2500, 0, false, new String('曲', 320));
             Console.WriteLine("TOTAL " + checks);
         }
     }

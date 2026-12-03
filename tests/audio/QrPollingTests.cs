@@ -6,7 +6,7 @@ namespace PLATFORM_NAMESPACE
     public sealed partial class Plugin
     {
         object qrImage;
-        bool qrPolling,busy;
+        bool qrPolling,busy,ready,destroying,showImport;
         float nextPoll;
         string status;
         sealed class TestLogger { public string Text="";public void LogWarning(string value){Text+=value;} }
@@ -17,6 +17,14 @@ namespace PLATFORM_NAMESPACE
         public static void RunChecks()
         {
             var plugin=new Plugin();object image=new object();plugin.qrImage=image;plugin.qrPolling=true;plugin.qrDeadline=180;
+            plugin.showImport=true;
+            Check(!plugin.BeginQrGeneration() && plugin.showImport && !plugin.qrGenerating);
+            plugin.ready=true;plugin.busy=true;
+            Check(!plugin.BeginQrGeneration() && plugin.showImport && !plugin.qrGenerating);
+            plugin.busy=false;plugin.destroying=true;
+            Check(!plugin.BeginQrGeneration() && plugin.showImport && !plugin.qrGenerating);
+            plugin.destroying=false;
+            Check(plugin.BeginQrGeneration() && !plugin.showImport && plugin.qrGenerating);
             UnityEngine.Time.realtimeSinceStartup=10;
             Exception timeout=TRANSIENT_ERROR;
             Check(plugin.RecoverQrPoll(timeout,true));Check(plugin.qrImage==image&&plugin.qrPolling&&plugin.nextPoll==16);

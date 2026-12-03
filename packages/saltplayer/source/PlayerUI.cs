@@ -1,6 +1,8 @@
 ﻿// SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using BepInEx;
+using BepInEx.Bootstrap;
 using UnityEngine;
 
 namespace ChillSaltPlayerPlaylist
@@ -8,40 +10,47 @@ namespace ChillSaltPlayerPlaylist
     public sealed partial class Plugin
     {
         Font font;
+        float nextFontLookup;
         GUISkin panelSkin;
         readonly List<Texture2D> uiTextures = new List<Texture2D>();
         GUIStyle titleText, headingText, bodyText, mutedText, smallText, accentText, statusText;
-        GUIStyle windowStyle, sidebarStyle, cardStyle, rowStyle, selectedStyle;
-        GUIStyle buttonStyle, quietButton, primaryButton, inputStyle, badgeText;
+        GUIStyle windowStyle, cardStyle, rowStyle, selectedStyle;
+        GUIStyle buttonStyle, quietButton, primaryButton, inputStyle, pickerStyle, playIcon, closeStyle;
         string selectedPlaylistId;
         string selectedPlaylistTitle = "我的音乐", playlistQuery = "", cachedQuery;
-        bool showImport;
+        bool showImport, choosingPlaylist, showingOptions, ownsFont;
         List<Song> cachedSongs;
         readonly List<int> filteredSongs = new List<int>();
         readonly Color ink = GameTheme.Ink;
         readonly Color muted = GameTheme.Muted;
         readonly Color accent = GameTheme.Accent;
 
+        static bool MusicHubActive
+        {
+            get
+            {
+                PluginInfo hub;
+                return Chainloader.PluginInfos.TryGetValue("local.chill.musichub", out hub)
+                    && hub.Instance != null && hub.Instance.isActiveAndEnabled;
+            }
+        }
+
         Texture2D Texture(Color color, bool rounded)
         {
             Texture2D texture=GameTheme.Surface(color,rounded);
             uiTextures.Add(texture);return texture;
         }
-        GUIStyle emblemStyle;
+        GUIStyle centeredText, artistText;
         Texture2D dividerTexture;
         bool DrawLauncher(Rect bounds,string label)
         {
-            bool clicked=GUI.Button(bounds,new GUIContent("",label),quietButton);
-            GUI.Box(new Rect(bounds.x,bounds.y,42,42),"",emblemStyle);
-            GUI.Label(new Rect(bounds.x+13,bounds.y+7,26,28),"♪",bodyText);
-            GUI.Label(new Rect(bounds.x+50,bounds.y+7,bounds.width-50,28),label,mutedText);
-            return clicked;
+            GameTheme.FindSprites();
+            return GameTheme.Action(bounds, new GUIContent(label, label), "t_ui_letterbutton", "t_ui_letterbutton_active", buttonStyle, centeredText, true);
         }
-        void ThemeChrome()
+        void Divider(float y)
         {
-            GUI.DrawTexture(new Rect(20,82,960,1),dividerTexture);
-            GUI.DrawTexture(new Rect(276,91,1,472),dividerTexture);
-            GUI.DrawTexture(new Rect(20,571,960,1),dividerTexture);
+            Rect line = new Rect(0, y, panel.width, 2);
+            if (!GameTheme.Draw(line, "t_ui_back_bar", false)) GUI.DrawTexture(line, dividerTexture);
         }
         GUIStyle BoxStyle(Color color)
         {
@@ -73,29 +82,54 @@ namespace ChillSaltPlayerPlaylist
         }
         void EnsureUI()
         {
-            if (panelSkin != null) return;
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial" }, 18);
+            if (panelSkin != null)
+            {
+                if (ownsFont && visible && Time.realtimeSinceStartup >= nextFontLookup)
+                {
+                    nextFontLookup = Time.realtimeSinceStartup + 3;
+                    Font loaded = GameTheme.LoadedFont();
+                    if (loaded != null)
+                    {
+                        Font fallback = font; font = loaded; ownsFont = false;
+                        panelSkin.font = font;
+                        foreach (GUIStyle style in new[] { titleText, headingText, bodyText, mutedText, smallText, accentText,
+                            statusText, centeredText, artistText, pickerStyle, playIcon, closeStyle, rowStyle, buttonStyle,
+                            quietButton, primaryButton, inputStyle, heartStyle, lyricMain, lyricNext, lyricCaption, lyricShadow, lyricNextShadow })
+                            if (style != null) style.font = font;
+                        Destroy(fallback);
+                    }
+                }
+                return;
+            }
+            font = GameTheme.InterfaceFont(out ownsFont);
             panelSkin = Instantiate(GUI.skin); panelSkin.font = font;
-            emblemStyle=new GUIStyle();emblemStyle.normal.background=GameTheme.Emblem();
-            uiTextures.Add(emblemStyle.normal.background);
-            dividerTexture=Texture(new Color(0.64f,0.59f,0.73f,0.24f),false);
-            titleText = TextStyle(25, ink, false);
+            dividerTexture=Texture(GameTheme.Rule,false);
+            titleText = TextStyle(27, ink, false);
+            centeredText = TextStyle(16, ink, false);
+            centeredText.alignment = TextAnchor.MiddleCenter;
+            artistText = TextStyle(13, ink, false);
             headingText = TextStyle(21, ink, false);
-            bodyText = TextStyle(16, ink, false);
+            bodyText = TextStyle(18, ink, false);
             mutedText = TextStyle(14, muted, false);
             smallText = TextStyle(12, muted, false);
             statusText = TextStyle(13, muted, false); statusText.wordWrap = true; statusText.alignment = TextAnchor.UpperLeft;
             accentText = TextStyle(15, accent, false);
-            badgeText = TextStyle(12, accent, false); badgeText.alignment = TextAnchor.MiddleRight;
-            windowStyle = BoxStyle(GameTheme.Window);
-            sidebarStyle = BoxStyle(GameTheme.Sidebar);
+            windowStyle = new GUIStyle();
+            windowStyle.normal.background = Texture(GameTheme.Window, false);
             cardStyle = BoxStyle(GameTheme.Card);
             selectedStyle = BoxStyle(GameTheme.Selected);
             rowStyle = ButtonStyle(new Color(0, 0, 0, 0), GameTheme.Hover, ink);
             buttonStyle = ButtonStyle(GameTheme.Button, GameTheme.Hover, ink);
             quietButton = ButtonStyle(new Color(0, 0, 0, 0), GameTheme.Hover, muted);
             primaryButton = ButtonStyle(GameTheme.Selected, GameTheme.Hover, ink);
-            primaryButton.fontStyle = FontStyle.Normal;
+            pickerStyle = ButtonStyle(GameTheme.Input, GameTheme.Hover, ink);
+            pickerStyle.fontSize = 17;
+            playIcon = TextStyle(19, muted, false);
+            playIcon.alignment = TextAnchor.MiddleCenter;
+            closeStyle = new GUIStyle(quietButton);
+            closeStyle.fontSize = 21;
+            closeStyle.padding = new RectOffset();
+            closeStyle.normal.background = Texture(GameTheme.Button, true);
             inputStyle = new GUIStyle(panelSkin.textField);
             inputStyle.font = font; inputStyle.fontSize = 15;
             inputStyle.alignment = TextAnchor.MiddleLeft;
@@ -108,12 +142,12 @@ namespace ChillSaltPlayerPlaylist
             inputStyle.normal.textColor = inputStyle.hover.textColor = inputStyle.focused.textColor = inputStyle.active.textColor = ink;
             panelSkin.verticalScrollbar = new GUIStyle();
             panelSkin.verticalScrollbar.fixedWidth = 8;
-            panelSkin.verticalScrollbar.normal.background = Texture(new Color(0.12f,0.11f,0.19f,0.6f), true);
-            panelSkin.verticalScrollbarThumb = BoxStyle(new Color(0.49f,0.45f,0.60f,0.8f));
+            panelSkin.verticalScrollbar.normal.background = Texture(GameTheme.ScrollTrack, true);
+            panelSkin.verticalScrollbarThumb = BoxStyle(GameTheme.Ink);
             panelSkin.verticalScrollbarThumb.fixedWidth = 8;
             panelSkin.verticalScrollbarUpButton = new GUIStyle();
             panelSkin.verticalScrollbarDownButton = new GUIStyle();
-            panelSkin.horizontalSlider = BoxStyle(new Color(0.38f,0.34f,0.48f,0.7f));
+            panelSkin.horizontalSlider = BoxStyle(GameTheme.Rule);
             panelSkin.horizontalSlider.fixedHeight = 4;
             panelSkin.horizontalSlider.margin = new RectOffset(0, 0, 8, 0);
             panelSkin.horizontalSliderThumb = BoxStyle(accent);
@@ -135,7 +169,7 @@ namespace ChillSaltPlayerPlaylist
                 RenderLyrics();
                 if (!visible)
                 {
-                    if (showLauncher.Value && DrawLauncher(new Rect(922, Screen.height / scale - 165, 170, 42), "椒盐音乐  ·  F6")) visible = true;
+                    if (showLauncher.Value && !MusicHubActive && DrawLauncher(new Rect(922, Screen.height / scale - 165, 170, 42), "椒盐音乐  ·  F6")) SetMusicPanelOpen(true);
                     if (Time.realtimeSinceStartup < nativeNoticeUntil)
                     {
                         float noticeWidth = Mathf.Min(720, Screen.width / scale - 40);
@@ -147,7 +181,7 @@ namespace ChillSaltPlayerPlaylist
                 }
                 panel.x = Mathf.Clamp(panel.x, 0, Mathf.Max(0, Screen.width / scale - panel.width));
                 panel.y = Mathf.Clamp(panel.y, 0, Mathf.Max(0, Screen.height / scale - panel.height));
-                if (!lyricsSettingsOpen) panel = GUI.Window(174943, panel, DrawPanel, "", windowStyle);
+                if (!lyricsSettingsOpen) panel = GUI.Window(174943, panel, DrawPanel, "", GUIStyle.none);
             }
             finally { LyricsGuiFocus(); GUI.skin = previousSkin; GUI.matrix = previousMatrix; GUI.depth = previousDepth; GUI.enabled = previousEnabled; }
         }
@@ -177,48 +211,63 @@ namespace ChillSaltPlayerPlaylist
         { GUI.Label(rect, new GUIContent(Fit(value, style, rect.width), value), style); }
         void DrawPanel(int id)
         {
-            ThemeChrome();
-            GUI.Box(new Rect(24, 22, 42, 42), "", emblemStyle);
-            GUI.Label(new Rect(33, 27, 30, 32), "盐", headingText);
-            GUI.Label(new Rect(80, 18, 300, 36), "椒盐音乐", titleText);
-            GUI.Label(new Rect(81, 52, 330, 22), "在放松时光里，听你的音乐", mutedText);
+            GameTheme.FindSprites();
+            Rect background = new Rect(0, 0, panel.width, panel.height);
+            if (!GameTheme.Draw(background, "t_ui_back", true)) GUI.Box(background, "", windowStyle);
+            GUI.Label(new Rect(20, 12, 412, 42), "播放列表", titleText);
+            if (GameTheme.Action(new Rect(456, 12, 28, 28), new GUIContent("×", "收起 F6"), "t_ui_close", "t_ui_close_active", closeStyle, null, false)) SetMusicPanelOpen(false);
+            Divider(63);
+            string label = "椒盐音乐 · " + selectedPlaylistTitle;
+            if (GameTheme.Action(new Rect(20, 78, 460, 34), new GUIContent(Fit(label, centeredText, 400), label),
+                "t_ui_generalbase_outline", "t_ui_generalbase_outline", pickerStyle, centeredText, true))
+            {
+                choosingPlaylist = !choosingPlaylist; showingOptions = false; showImport = false;
+                GUI.FocusControl(null);
+            }
+            if (choosingPlaylist || !GameTheme.Draw(new Rect(451, 87, 16, 16), "t_ui_pulldown", false))
+                GUI.Label(new Rect(447, 80, 28, 29), choosingPlaylist ? "▴" : "▾", playIcon);
             GUI.enabled = ready && !busy;
-            if (GUI.Button(new Rect(686, 27, 80, 36), "刷新", buttonStyle)) RefreshPlaylists();
+            if (GameTheme.Action(new Rect(20, 121, 90, 34), new GUIContent("＋ 导入"), "t_ui_letterbutton", "t_ui_letterbutton_active", buttonStyle, centeredText, true))
+            { choosingPlaylist = false; showingOptions = false; showImport = true; }
             GUI.enabled = ready && !busy;
-            if (GUI.Button(new Rect(776, 27, 110, 36), "导入音乐", buttonStyle)) showImport = true;
+            if (GUI.Button(new Rect(118, 121, 76, 34), "刷新", buttonStyle)) RefreshPlaylists();
             GUI.enabled = true;
-            if (GUI.Button(new Rect(896, 27, 80, 36), "收起 F6", quietButton)) visible = false;
-            DrawSidebar();
-            if (showImport || playlists.Count == 0) DrawImport();
+            if (GUI.Button(new Rect(394, 121, 86, 34), "设置", showingOptions ? primaryButton : buttonStyle))
+            { showingOptions = !showingOptions; choosingPlaylist = false; showImport = false; }
+            Divider(165);
+            if (choosingPlaylist) DrawSidebar();
+            else if (showingOptions) DrawPlayer();
+            else if (showImport) DrawImport();
+            else if (playlists.Count == 0) DrawImport();
             else DrawLibrary();
-            DrawPlayer();
-            GUI.DragWindow(new Rect(0, 0, 670, 82));
+            Divider(652);
+            GUI.Label(new Rect(20, 665, 460, 56), new GUIContent(status, status), statusText);
+            GUI.DragWindow(new Rect(0, 0, 449, 63));
         }
         void DrawSidebar()
         {
-            GUI.Box(new Rect(20, 91, 240, 424), "", sidebarStyle);
-            GUI.Label(new Rect(36, 103, 155, 26), "我的歌单", accentText);
-            GUI.Label(new Rect(195, 103, 46, 26), playlists.Count.ToString(), badgeText);
-            playlistQuery = Input(new Rect(34, 140, 212, 34), playlistQuery, "playlist-search", "搜索歌单");
+            playlistQuery = Input(new Rect(20, 178, 460, 34), playlistQuery, "playlist-search", "搜索歌单");
             List<Playlist> shown = playlists.FindAll(delegate(Playlist p) { return string.IsNullOrEmpty(playlistQuery) || p.name.IndexOf(playlistQuery, StringComparison.OrdinalIgnoreCase) >= 0; });
-            Rect view = new Rect(30, 188, 220, 277);
-            playlistScroll = GUI.BeginScrollView(view, playlistScroll, new Rect(0, 0, 207, Mathf.Max(view.height, shown.Count * 56)), false, false);
+            Rect view = new Rect(20, 225, 460, 411);
+            playlistScroll = GUI.BeginScrollView(view, playlistScroll, new Rect(0, 0, 441, Mathf.Max(view.height, shown.Count * 52)), false, false);
             GUI.enabled = ready && !busy;
-            for (int i = 0; i < shown.Count; i++)
+            int first = Mathf.Max(0, (int)(playlistScroll.y / 52) - 1);
+            int last = Mathf.Min(shown.Count, (int)((playlistScroll.y + view.height) / 52) + 2);
+            for (int i = first; i < last; i++)
             {
-                Playlist playlist = shown[i]; Rect row = new Rect(0, i * 56, 207, 52);
+                Playlist playlist = shown[i];
+                Rect row = new Rect(0, i * 52, 441, 45);
                 bool selected = selectedPlaylistId == playlist.id;
-                if (selected) GUI.Box(row, "", selectedStyle);
-                if (GUI.Button(row, new GUIContent("", playlist.name), rowStyle)) OpenPlaylist(playlist.id, playlist.name);
-                Label(new Rect(12, row.y + 5, 182, 24), playlist.name, selected ? accentText : bodyText);
-                GUI.Label(new Rect(12, row.y + 29, 180, 18), playlist.songCount + " 首歌曲", smallText);
+                if (selected || !GameTheme.Draw(row, "t_ui_todo", true)) GUI.Box(row, "", selected ? selectedStyle : cardStyle);
+                if (GUI.Button(row, new GUIContent("", playlist.name), rowStyle))
+                { choosingPlaylist = false; OpenPlaylist(playlist.id, playlist.name); }
+                if (selected) GUI.Label(new Rect(6, row.y, 30, 45), "✓", playIcon);
+                Label(new Rect(40, row.y + 2, 394, 24), playlist.name, bodyText);
+                GUI.Label(new Rect(40, row.y + 25, 394, 18), playlist.songCount + " 首歌曲", smallText);
             }
-            GUI.enabled = true; GUI.EndScrollView();
-            GUI.enabled = ready && !busy;
-            if (GUI.Button(new Rect(34, 477, 212, 28), showImport ? "返回歌曲列表" : "+  导入歌单 / 歌曲", quietButton)) showImport = !showImport;
             GUI.enabled = true;
-            GUI.Label(new Rect(32, 525, 224, 23), "本地曲库", bodyText);
-            GUI.Label(new Rect(32, 550, 224, 19), "音乐只在本机读取", smallText);
+            GUI.EndScrollView();
+            if (shown.Count == 0) GUI.Label(new Rect(20, 239, 455, 30), string.IsNullOrEmpty(playlistQuery) ? "暂无可选列表" : "没有匹配的列表", mutedText);
         }
         void UpdateFilter()
         {
@@ -235,46 +284,49 @@ namespace ChillSaltPlayerPlaylist
         { int total = Math.Max(0, (int)seconds); return (total / 60) + ":" + (total % 60).ToString("00"); }
         void DrawLibrary()
         {
-            Label(new Rect(284, 92, 680, 38), selectedPlaylistTitle, headingText);
-            GUI.Label(new Rect(285, 131, 510, 23), string.IsNullOrEmpty(selectedPlaylistId) ? "选择左侧歌单，开始收听" : songs.Count + " 首歌曲  ·  点击即可播放", mutedText);
-            string search = Input(new Rect(284, 169, 690, 36), query, "song-search", "搜索歌曲或歌手");
+            string search = Input(new Rect(20, 178, 460, 34), query, "song-search", "搜索歌曲或歌手");
             if (search != query) { query = search; songScroll = Vector2.zero; }
             UpdateFilter();
-            GUI.Label(new Rect(300, 213, 40, 24), "#", smallText);
-            GUI.Label(new Rect(343, 213, 340, 24), "歌曲", smallText);
-            GUI.Label(new Rect(683, 213, 190, 24), "歌手", smallText);
-            GUI.Label(new Rect(908, 213, 58, 24), "时长", smallText);
             if (filteredSongs.Count == 0)
             {
-                GUI.Box(new Rect(502, 303, 92, 78), "", cardStyle);
-                GUI.Label(new Rect(525, 316, 78, 45), "音乐", headingText);
-                string message = songs.Count == 0 ? (string.IsNullOrEmpty(selectedPlaylistId) ? "选一个歌单，听一会儿" : "这个歌单暂时没有歌曲") : "没有找到匹配的歌曲";
-                GUI.Label(new Rect(406, 400, 540, 30), message, headingText);
-                GUI.Label(new Rect(407, 437, 545, 26), songs.Count == 0 ? "你的椒盐音乐收藏，就在左侧。" : "试试其他歌名，或搜索歌手。", mutedText);
-                if (songs.Count > 0 && GUI.Button(new Rect(503, 481, 108, 32), "清空搜索", buttonStyle)) query = "";
+                string message = songs.Count == 0 ? (string.IsNullOrEmpty(selectedPlaylistId) ? "请从上方选择列表" : "这个歌单暂时没有歌曲") : "没有找到匹配的歌曲";
+                GUI.Label(new Rect(20, 259, 460, 30), message, headingText);
+                if (songs.Count > 0 && GUI.Button(new Rect(20, 307, 108, 32), "清空搜索", buttonStyle)) query = "";
                 return;
             }
-            Rect view = new Rect(284, 242, 690, 308);
-            songScroll = GUI.BeginScrollView(view, songScroll, new Rect(0, 0, 675, Mathf.Max(view.height, filteredSongs.Count * 50)), false, false);
+            Rect view = new Rect(20, 225, 460, 380);
+            songScroll = GUI.BeginScrollView(view, songScroll, new Rect(0, 0, 441, Mathf.Max(view.height, filteredSongs.Count * 50)), false, false);
             int first = Mathf.Max(0, (int)(songScroll.y / 50) - 1);
             int last = Mathf.Min(filteredSongs.Count, (int)((songScroll.y + view.height) / 50) + 2);
-            Song now = CurrentSong();
+            var service = NativeService;
+            var now = service == null ? null : service.PlayingMusic;
             GUI.enabled = ready && !busy;
             for (int rowIndex = first; rowIndex < last; rowIndex++)
             {
                 int songIndex = filteredSongs[rowIndex]; Song song = songs[songIndex];
-                Rect row = new Rect(0, rowIndex * 50, 675, 46);
-                bool active = now != null && now.id == song.id && (playing || paused || request != null || busy);
-                if (active) GUI.Box(row, "", selectedStyle);
-                DrawHeart(new Rect(350, row.y+7, 38, 32), song);
-                if (GUI.Button(row, new GUIContent("", song.Label), rowStyle)) Play(songs.ToArray(), songIndex, false);
-                GUI.Label(new Rect(16, row.y + 9, 38, 28), active ? (paused ? "Ⅱ" : "♪") : (songIndex + 1).ToString("00"), active ? accentText : smallText);
-                Label(new Rect(59, row.y + 8, 284, 30), song.name, active ? accentText : bodyText);
-                Label(new Rect(399, row.y + 9, 220, 28), Artists(song), mutedText);
-                GUI.Label(new Rect(628, row.y + 9, 44, 28), song.duration > 0 ? TimeText(song.duration) : "—", smallText);
+                Rect row = new Rect(0, rowIndex * 50, 441, 44);
+                bool active = now != null && now.UUID == CloudPrefix + song.id;
+                if (active || !GameTheme.Draw(row, "t_ui_todo", true)) GUI.Box(row, "", active ? selectedStyle : cardStyle);
+                if (GUI.Button(new Rect(0, row.y, 393, 44), new GUIContent("", song.Label), rowStyle))
+                    Play(songs.ToArray(), songIndex, false);
+                if (active && !service.IsPause)
+                {
+                    for (int bar = 0; bar < 4; bar++)
+                    {
+                        int height = 7 + bar * 3;
+                        Rect level = new Rect(8 + bar * 5, row.y + 30 - height, 4, height);
+                        if (!GameTheme.Draw(level, "t_ui_musiclist_activebar", false)) GUI.DrawTexture(level, dividerTexture);
+                    }
+                }
+                else if (active || !GameTheme.Draw(new Rect(9, row.y + 11, 23, 23), "t_ui_musiclist_play", false))
+                    GUI.Label(new Rect(4, row.y, 32, 44), active ? "Ⅱ" : "▶", playIcon);
+                Label(new Rect(40, row.y + 1, 295, 24), song.name, bodyText);
+                Label(new Rect(40, row.y + 24, 295, 18), Artists(song), artistText);
+                GUI.Label(new Rect(339, row.y + 1, 50, 42), song.duration > 0 ? TimeText(song.duration) : "", smallText);
+                DrawHeart(new Rect(397, row.y + 3, 39, 38), song);
             }
             GUI.enabled = true; GUI.EndScrollView();
-            GUI.Label(new Rect(287, 553, 660, 23), string.IsNullOrEmpty(query) ? "列表循环播放" : "搜索结果  " + filteredSongs.Count + " / " + songs.Count, smallText);
+            GUI.Label(new Rect(20, 615, 460, 24), string.IsNullOrEmpty(query) ? songs.Count + " 首歌曲" : "搜索结果  " + filteredSongs.Count + " / " + songs.Count, smallText);
         }
         void TogglePlayback()
         {
@@ -286,23 +338,24 @@ namespace ChillSaltPlayerPlaylist
         }
         void DrawPlayer()
         {
-            GUI.Box(new Rect(20, 583, 960, 87), "", cardStyle);
-            GUI.Label(new Rect(40, 598, 680, 29), "使用游戏原生播放器播放椒盐音乐歌曲", bodyText);
+            GUI.Label(new Rect(20, 180, 460, 38), "播放设置", headingText);
+            Label(new Rect(20, 228, 392, 30), "本地曲库", bodyText);
             DrawCurrentHeart();
-            if (GUI.Button(new Rect(40, 631, 230, 30), showLauncher.Value ? "隐藏游戏内入口" : "显示游戏内入口", quietButton))
+            if (MusicHubActive)
+                GUI.Label(new Rect(20, 332, 460, 38), "音乐平台入口  ·  F4", mutedText);
+            else if (GUI.Button(new Rect(20, 332, 460, 38), showLauncher.Value ? "隐藏游戏内入口" : "显示游戏内入口", quietButton))
             {
                 showLauncher.Value = !showLauncher.Value;
                 Config.Save();
             }
-            if (GUI.Button(new Rect(286, 631, 435, 30), "歌词与同步设置", quietButton)) lyricsSettingsOpen = true;
-            if (GUI.Button(new Rect(750, 604, 210, 40), "收起并使用原生播放器", primaryButton)) visible = false;
-            GUI.Label(new Rect(30,681,938,36),new GUIContent(status,status),statusText);
+            if (GUI.Button(new Rect(20, 392, 460, 38), "歌词与同步设置", quietButton)) lyricsSettingsOpen = true;
+            if (GUI.Button(new Rect(20, 548, 225, 40), "收起并使用原生播放器", primaryButton)) SetMusicPanelOpen(false);
         }
         void DisposeUI()
         {
             DisposeLyricsUI();
             if (panelSkin != null) Destroy(panelSkin);
-            if (font != null) Destroy(font);
+            if (ownsFont && font != null) Destroy(font);
             foreach (Texture2D texture in uiTextures) if (texture != null) Destroy(texture);
             uiTextures.Clear();
         }

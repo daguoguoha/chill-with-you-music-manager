@@ -1,15 +1,21 @@
 {
   "ChillNetease": {
     "bundled": true,
-    "release": "local-1.5.8-direct",
+    "release": "local-1.5.9-playlist",
     "source_commit": "4800dd2ac005c3c70e1bf1bc732e00f00556ec48",
     "download": null,
-    "sha256": "86347c8d77e94ee07883ac74253572d45d644cff4267ad2a8e45c99cd0e1f65a",
+    "sha256": "2cd14c848fc3e1226eef3fa37c4f551aac071af66bfece7667197eefaca00a29",
     "downloaded_by_installer": false,
     "bundled_archive": "offline-dependencies/ChillNetease.dll",
     "url": "local-source-build:ChillNetease.dll",
     "corresponding_source": "native-source/ChillNetease-source.zip",
     "source_sha256": "4d8556cff6cf96d3ebaf0f8a83778b21679cf5eaabe97a77f336e9c8d8c5c109",
+    "source_overrides": [
+      "main.go",
+      "playlist.go",
+      "playlist_test.go",
+      "song_transport.go"
+    ],
     "original_binary_url": "https://github.com/BeyondtheApex/ChillPatcher/releases/download/3.0.3/ChillNetease.dll",
     "modified": true
   },

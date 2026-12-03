@@ -1,6 +1,6 @@
 # 开源项目与第三方声明
 
-本离线一键包包含本适配插件与源码、官方 BepInEx 5.4.23.5 ZIP、基于 ChillPatcher 3.0.3 源码修改并重建的 ChillNetease.dll 和 QRCoder 1.4.3 NuGet 包。安装时逐项校验固定 SHA256，不联网下载。原生桥接的对应源码、所用依赖源码和许可记录位于 native-source/ChillNetease-source.zip；框架等组件保持原有许可。
+本离线一键包包含本适配插件与源码、官方 BepInEx 5.4.23.5 ZIP、基于 ChillPatcher 3.0.3 源码修改并重建的 ChillNetease.dll 和 QRCoder 1.4.3 NuGet 包。安装时逐项校验固定 SHA256，不联网下载。原生桥接的基础源码、依赖源码和许可记录位于 native-source/ChillNetease-source.zip。BuildNative.ps1 解压后使用 native-source/netease_bridge/ 中的修订文件构建，文件列表见 dependencies.json 的 source_overrides。框架等组件保持原有许可。
 
 | 项目 | 用途 | 对应来源/版本 | 许可证 |
 |---|---|---|---|

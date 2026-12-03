@@ -9,7 +9,7 @@ $cases=@(
  @{Name='LyricTests';Files=@('LyricDocument.cs','LyricSource.cs')},
  @{Name='IntegrationTests';Files=@('LyricDocument.cs','LyricIntegration.cs')},
  @{Name='SessionStoreTests';Files=@('PlaybackSessionStore.cs','LyricPalette.cs')},
- @{Name='SessionIntegrationTests';Files=@('PlaybackSessionStore.cs','PlaybackSessionIntegration.cs')}
+ @{Name='SessionIntegrationTests';Files=@('LatestWorkQueue.cs','PlaybackSessionStore.cs','PlaybackSessionIntegration.cs')}
 )
 foreach($case in $cases){
  $exe=Join-Path $destination ($case.Name+'.exe')

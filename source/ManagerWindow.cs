@@ -17,20 +17,28 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Chill Music Manager")]
-[assembly: AssemblyVersion("2.0.4.0")]
-[assembly: AssemblyFileVersion("2.0.4.0")]
+[assembly: AssemblyVersion("2.0.6.0")]
+[assembly: AssemblyFileVersion("2.0.6.0")]
 
 internal sealed class ManagerWindow : Form
 {
     readonly string root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-    readonly ComboBox paths = new NightComboBox();
-    readonly Button browse = new NightButton(), scan = new NightButton(), install = new NightButton(), enable = new NightButton(), disable = new NightButton(), undo = new NightButton(), verify = new NightButton(), export = new NightButton();
+    readonly ComboBox paths = new MusicComboBox();
+    readonly Button suite = new MusicButton();
+    readonly Button browse = new MusicButton(), scan = new MusicButton(), install = new MusicButton(), enable = new MusicButton(), disable = new MusicButton(), undo = new MusicButton(), verify = new MusicButton(), export = new MusicButton();
     readonly DataGridView table = new DataGridView();
     readonly Label summary = new Label(), detailTitle = new Label(), footer = new Label();
     readonly TextBox details = new TextBox(), output = new TextBox();
     readonly BackgroundWorker worker = new BackgroundWorker();
     readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
-    readonly Color ink=Color.FromArgb(238,235,247), green=Color.FromArgb(71,67,94), muted=Color.FromArgb(172,168,190), paper=Color.FromArgb(25,25,42);
+    readonly Label metadata = new Label();
+    readonly Label suiteNotice = new Label();
+    readonly List<string> suiteBlockers = new List<string>();
+    readonly Button toggleNotes = new MusicButton();
+    readonly Label usageTitle = new Label();
+    readonly Font rowSubFont = new Font("Microsoft YaHei UI", 8F);
+    bool notesExpanded;
+    string displayedId = "";
     string scannedPath="", jobPath="", jobId="", jobAction="", jobOutput="", previousId="", lastMessage="";
     bool busy, blocked=true;
     Dictionary<string,object> currentStatus;
@@ -43,69 +51,392 @@ internal sealed class ManagerWindow : Form
     }
     internal ManagerWindow(string initialPath, bool render)
     {
-        Text="Chill with You · 音乐插件"; ClientSize=new Size(1120,880); MinimumSize=new Size(1040,860);
-        StartPosition=FormStartPosition.CenterScreen; Font=new Font("Microsoft YaHei UI",9.5F); BackColor=paper; ForeColor=ink;
-        AutoScaleMode=AutoScaleMode.Dpi;
-        Panel header=new NightHeader {Dock=DockStyle.Top,Height=112,BackColor=paper}; Controls.Add(header);
-        header.Controls.Add(new Label {Text="CHILL WITH YOU  /  MUSIC",Location=new Point(108,20),Size=new Size(600,22),Font=new Font(Font.FontFamily,9F),ForeColor=muted,BackColor=Color.Transparent});
-        header.Controls.Add(new Label {Text="放松时光 · 音乐插件",Location=new Point(104,42),Size=new Size(680,42),Font=new Font(Font.FontFamily,24F),ForeColor=ink,BackColor=Color.Transparent});
-        Label badge=new Label {Text="v2.0.4 / 网易云直连",Location=new Point(865,42),Size=new Size(220,32),TextAlign=ContentAlignment.MiddleRight,ForeColor=muted,BackColor=Color.Transparent,Anchor=AnchorStyles.Top|AnchorStyles.Right}; header.Controls.Add(badge);
-        Panel content=new Panel {Dock=DockStyle.Fill,Padding=new Padding(26,16,26,14),BackColor=paper}; Controls.Add(content); content.BringToFront();
-        TableLayoutPanel layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=7};
-        foreach(int height in new[]{68,34,324,48,112,80}) layout.RowStyles.Add(new RowStyle(SizeType.Absolute,height));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent,100)); content.Controls.Add(layout);
-        TableLayoutPanel directory=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=3,RowCount=2};
-        directory.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));directory.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,104));directory.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,110));
-        directory.RowStyles.Add(new RowStyle(SizeType.Absolute,24)); directory.RowStyles.Add(new RowStyle(SizeType.Absolute,34));
-        directory.Controls.Add(new Label {Text="游戏目录",AutoSize=true,ForeColor=muted},0,0);
-        paths.Dock=DockStyle.Fill; paths.DropDownStyle=ComboBoxStyle.DropDown; paths.Margin=new Padding(0,0,10,0); paths.BackColor=Color.FromArgb(38,38,58);paths.ForeColor=ink;directory.Controls.Add(paths,0,1);
-        StyleButton(browse,"选择目录",false); browse.Dock=DockStyle.Fill; browse.Margin=new Padding(0,0,8,0); directory.Controls.Add(browse,1,1);
-        StyleButton(scan,"扫描 / 刷新",true); scan.Dock=DockStyle.Fill; scan.Margin=Padding.Empty; directory.Controls.Add(scan,2,1); layout.Controls.Add(directory,0,0);
-        summary.Dock=DockStyle.Fill;summary.Text="请选择游戏目录，再扫描插件状态。";summary.TextAlign=ContentAlignment.MiddleLeft;summary.ForeColor=muted; layout.Controls.Add(summary,0,1);
-        table.Dock=DockStyle.Fill;table.ReadOnly=true;table.AllowUserToAddRows=false;table.AllowUserToDeleteRows=false;table.AllowUserToResizeRows=false;table.MultiSelect=false;table.SelectionMode=DataGridViewSelectionMode.FullRowSelect;table.RowHeadersVisible=false;table.BackgroundColor=Color.FromArgb(33,33,52);table.BorderStyle=BorderStyle.None;table.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;table.GridColor=Color.FromArgb(49,47,69);table.AutoGenerateColumns=false;table.EnableHeadersVisualStyles=false;
-        table.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None;
-        table.ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle {BackColor=Color.FromArgb(40,39,60),ForeColor=muted,Font=Font,SelectionBackColor=Color.FromArgb(40,39,60),Padding=new Padding(12,0,0,0)};
-        table.DefaultCellStyle=new DataGridViewCellStyle {BackColor=Color.FromArgb(33,33,52),ForeColor=ink,SelectionBackColor=Color.FromArgb(64,60,84),SelectionForeColor=Color.FromArgb(250,244,253),Padding=new Padding(12,0,0,0)};
-        table.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(35,34,54);
-        table.RowTemplate.Height=35;table.ColumnHeadersHeight=35;table.ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        foreach(string[] col in new[]{new[]{"平台","22"},new[]{"随包版本","15"},new[]{"已装版本","15"},new[]{"文件状态","36"},new[]{"快捷键","12"}}) {
-            table.Columns.Add(new DataGridViewTextBoxColumn {HeaderText=col[0],AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=int.Parse(col[1]),SortMode=DataGridViewColumnSortMode.NotSortable});
+        SuspendLayout();
+        Text = "放松时光 · 音乐插件管理器";
+        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleDimensions = new SizeF(96, 96);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Font = new Font("Microsoft YaHei UI", 9.5F);
+        ForeColor = GameColors.Text;
+        BackColor = GameColors.Window;
+        ClientSize = new Size(930, 626);
+        MinimumSize = new Size(686, 522);
+        BuildWindow();
+        Load += delegate {
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            MinimumSize = new Size(Math.Min(MinimumSize.Width, area.Width), Math.Min(MinimumSize.Height, area.Height));
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+        };
+        foreach (Control control in new Control[] {paths, details, output, table}) {
+            control.HandleCreated += delegate(object sender, EventArgs e) {
+                try { SetWindowTheme(((Control)sender).Handle, "DarkMode_Explorer", null); }
+                catch (DllNotFoundException) { }
+                catch (EntryPointNotFoundException) { }
+            };
         }
-        table.SelectionChanged+=delegate{ShowSelected();};NightPanel tableFrame=new NightPanel{Dock=DockStyle.Fill,Padding=new Padding(1),BackColor=Color.FromArgb(33,33,52),Margin=Padding.Empty};tableFrame.Controls.Add(table);layout.Controls.Add(tableFrame,0,2);
-        FlowLayoutPanel actions=new FlowLayoutPanel {Dock=DockStyle.Fill,WrapContents=false,Padding=new Padding(0,6,0,0)};
-        foreach(Button b in new[]{install,enable,disable,undo,verify,export}) {b.Size=new Size(b==install?196:b==undo?162:b==export?154:130,34);b.Margin=new Padding(0,0,10,0);actions.Controls.Add(b);}
-        StyleButton(install,"安装 / 修复至随包版本",true);StyleButton(enable,"重新启用",false);StyleButton(disable,"停用",false);StyleButton(undo,"撤回上次操作",false);StyleButton(verify,"校验安装包",false);StyleButton(export,"导出错误报告",false);layout.Controls.Add(actions,0,3);
-        TableLayoutPanel selectedPanel=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,BackColor=Color.FromArgb(36,35,55),Padding=new Padding(16,10,16,8)};
-        selectedPanel.RowStyles.Add(new RowStyle(SizeType.Absolute,24));selectedPanel.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        detailTitle.Dock=DockStyle.Fill;detailTitle.Font=new Font(Font.FontFamily,11F);selectedPanel.Controls.Add(detailTitle,0,0);
-        details.Dock=DockStyle.Fill;details.Multiline=true;details.ReadOnly=true;details.BorderStyle=BorderStyle.None;details.ScrollBars=ScrollBars.Vertical;details.BackColor=selectedPanel.BackColor;details.ForeColor=muted;selectedPanel.Controls.Add(details,0,1);layout.Controls.Add(selectedPanel,0,4);
-        output.Dock=DockStyle.Fill;output.Multiline=true;output.ReadOnly=true;output.ScrollBars=ScrollBars.Vertical;output.BorderStyle=BorderStyle.None;output.BackColor=Color.FromArgb(30,30,48);output.ForeColor=muted;output.Margin=new Padding(0,12,0,0);layout.Controls.Add(output,0,5);
-        footer.Text="修改前请退出游戏。本候选包暂不含 QQ；酷狗、喜马拉雅红心受平台验证限制。账号、存档与本地进度保留。可在游戏运行时导出错误报告。";footer.Dock=DockStyle.Fill;footer.ForeColor=muted;footer.TextAlign=ContentAlignment.MiddleLeft;layout.Controls.Add(footer,0,6);
-        foreach(Control control in new Control[]{paths,details,output,table})control.HandleCreated+=delegate(object sender,EventArgs e){try{SetWindowTheme(((Control)sender).Handle,"DarkMode_Explorer",null);}catch(DllNotFoundException){}catch(EntryPointNotFoundException){}};
         foreach(string p in FindGames()) paths.Items.Add(p);
         if(!string.IsNullOrEmpty(initialPath)) paths.Text=initialPath; else if(paths.Items.Count==1) paths.SelectedIndex=0;
         paths.TextChanged+=delegate { if(!busy) {scannedPath="";summary.Text="目录已变化，请点击扫描 / 刷新。";UpdateButtons();} };
         browse.Click+=delegate {using(FolderBrowserDialog dialog=new FolderBrowserDialog()) {dialog.Description="选择包含 Chill With You.exe 的文件夹";if(Directory.Exists(paths.Text))dialog.SelectedPath=paths.Text;if(dialog.ShowDialog(this)==DialogResult.OK)paths.Text=dialog.SelectedPath;}};
         scan.Click+=delegate {Start("Status");}; install.Click+=delegate {Start("Install");};enable.Click+=delegate {Start("Enable");};disable.Click+=delegate {Start("Disable");};undo.Click+=delegate {Start("Undo");};verify.Click+=delegate {Start("Verify");};
         export.Click+=delegate {Start("Export");};
+        suite.Click+=delegate {Start("InstallSuite");};
         worker.DoWork+=delegate(object sender,DoWorkEventArgs e) {e.Result=RunBackend(jobAction,jobPath,jobId,jobOutput);};
         worker.RunWorkerCompleted+=delegate(object sender,RunWorkerCompletedEventArgs e) {
             SetBusy(false);
-            if(e.Error!=null) {Log("未完成："+e.Error.Message);return;}
+            if(e.Error!=null) {
+                if(jobAction=="Status") ClearScan();
+                summary.Text="操作未完成，请查看检查结果。";
+                Log("未完成："+e.Error.Message);
+                return;
+            }
             Dictionary<string,object> result=(Dictionary<string,object>)e.Result;
-            if(jobAction=="Status" && Flag(result,"Ok")) {scannedPath=jobPath;currentStatus=result;LoadStatus(result);}
-            else {lastMessage=(Flag(result,"Ok")?"完成：":"未完成：")+Value(result,"Message");Log(lastMessage); if(jobAction!="Verify"&&jobAction!="Export")Start("Status");}
+            if(jobAction=="Status") {
+                if(Flag(result,"Ok")) {scannedPath=jobPath;currentStatus=result;LoadStatus(result);}
+                else {ClearScan();summary.Text="扫描未完成，请查看检查结果。";Log(Value(result,"Message"));}
+                return;
+            }
+            lastMessage=(Flag(result,"Ok")?"完成：":"未完成：")+Value(result,"Message");
+            Log(lastMessage);
+            if(jobAction=="Verify" || jobAction=="Export")
+                summary.Text=Flag(result,"Ok")?(jobAction=="Verify"?"安装包校验完成。":"错误报告已导出。"):"操作未完成，请查看检查结果。";
+            else Start("Status");
         };
         FormClosing+=delegate(object sender,FormClosingEventArgs e) {if(busy){e.Cancel=true;MessageBox.Show(this,"正在处理文件，请等操作完成。","音乐插件管理器");}};
+        ResumeLayout(true);
+        table.RowTemplate.Height = (int)Math.Round(44 * CurrentAutoScaleDimensions.Height / 96F);
         UpdateButtons();
         if(render) {currentStatus=RunBackend("Status",paths.Text,"");scannedPath=paths.Text;LoadStatus(currentStatus);}
         else Shown+=delegate{Start("Status");};
     }
-    void StyleButton(Button b,string text,bool accent) {b.Text=text;b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderSize=0;b.BackColor=accent?green:Color.FromArgb(39,38,58);b.ForeColor=ink;b.Cursor=Cursors.Hand;b.UseVisualStyleBackColor=false;((NightButton)b).Primary=accent;}
+    Label Caption(string text, float size, Color color)
+    {
+        return new Label { Text = text, Font = new Font(Font.FontFamily, size),
+            ForeColor = color, Dock = DockStyle.Fill, Margin = Padding.Empty,
+            TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, UseMnemonic = false };
+    }
+
+    static TableLayoutPanel Grid(int columns, int rows, Color color)
+    {
+        TableLayoutPanel panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = columns,
+            RowCount = rows, BackColor = color, Margin = Padding.Empty, Padding = Padding.Empty };
+        if (rows == 1) panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        return panel;
+    }
+
+    static void DrawSectionRule(object sender, PaintEventArgs e)
+    {
+        Control section = (Control)sender;
+        using (Pen line = new Pen(GameColors.Line))
+            e.Graphics.DrawLine(line, 0, section.Height - 1, section.Width - 1, section.Height - 1);
+    }
+
+    void BuildWindow()
+    {
+        TableLayoutPanel layout = Grid(1, 4, GameColors.Window);
+        layout.Padding = new Padding(18, 0, 18, 12);
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 90));
+        Controls.Add(layout);
+
+        TableLayoutPanel header = Grid(3, 1, GameColors.Window);
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 36));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 76));
+        header.Controls.Add(new MusicMark { Dock = DockStyle.Fill, Margin = Padding.Empty }, 0, 0);
+        header.Controls.Add(Caption("音乐插件管理器", 15F, GameColors.Text), 1, 0);
+        Label release = Caption("v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3), 9F, GameColors.Muted);
+        release.TextAlign = ContentAlignment.MiddleRight;
+        header.Controls.Add(release, 2, 0);
+        header.Paint += DrawSectionRule;
+        layout.Controls.Add(header, 0, 0);
+
+        TableLayoutPanel directory = Grid(5, 2, GameColors.Window);
+        directory.Margin = new Padding(0, 0, 0, 4);
+        directory.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        directory.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        directory.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 75));
+        directory.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        directory.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86));
+        directory.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        directory.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
+        directory.Controls.Add(Caption("游戏目录", 10F, GameColors.Muted), 0, 0);
+        paths.AccessibleName = "游戏目录";
+        paths.DropDownStyle = ComboBoxStyle.DropDown;
+        paths.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        paths.Margin = new Padding(0, 0, 6, 0);
+        paths.BackColor = GameColors.Inset;
+        paths.ForeColor = GameColors.Text;
+        directory.Controls.Add(paths, 1, 0);
+        AddButton(directory, browse, "选择目录", 2, 0, false);
+        AddButton(directory, scan, "扫描 / 刷新", 3, 0, false);
+        AddButton(directory, suite, "安装六平台整合", 4, 0, true);
+        suite.AccessibleDescription = "安装并启用六个音乐平台、F4 统一入口和 F5 播放倍速";
+        suiteNotice.AccessibleName = "六平台整合安装状态";
+        suiteNotice.Dock = DockStyle.Fill;
+        suiteNotice.Margin = Padding.Empty;
+        suiteNotice.TextAlign = ContentAlignment.MiddleLeft;
+        suiteNotice.UseMnemonic = false;
+        suiteNotice.AutoEllipsis = true;
+        directory.Controls.Add(suiteNotice, 0, 1);
+        directory.SetColumnSpan(suiteNotice, 5);
+        layout.Controls.Add(directory, 0, 1);
+
+        TableLayoutPanel workspace = Grid(2, 1, GameColors.Window);
+        workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
+        workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
+        workspace.Controls.Add(BuildLibrary(), 0, 0);
+        workspace.Controls.Add(BuildSelection(), 1, 0);
+        layout.Controls.Add(workspace, 0, 2);
+
+        TableLayoutPanel diagnostics = Grid(2, 2, GameColors.Window);
+        diagnostics.Margin = new Padding(0, 7, 0, 0);
+        diagnostics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        diagnostics.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 123));
+        diagnostics.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
+        diagnostics.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        TableLayoutPanel diagHeader = Grid(2, 1, GameColors.Window);
+        diagHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 86));
+        diagHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        diagHeader.Controls.Add(Caption("检查结果", 11F, GameColors.Text), 0, 0);
+        summary.Text = "请选择游戏目录并扫描。";
+        summary.Dock = DockStyle.Fill;
+        summary.Margin = Padding.Empty;
+        summary.AutoEllipsis = true;
+        summary.TextAlign = ContentAlignment.MiddleLeft;
+        summary.ForeColor = GameColors.Muted;
+        diagHeader.Controls.Add(summary, 1, 0);
+        diagnostics.Controls.Add(diagHeader, 0, 0);
+        AddButton(diagnostics, export, "导出错误报告", 1, 0, false);
+        export.AccessibleDescription = "可在游戏运行时导出错误报告。";
+        ConfigureText(output, "检查结果", GameColors.Window);
+        output.Margin = new Padding(1, 4, 0, 0);
+        diagnostics.Controls.Add(output, 0, 1);
+        diagnostics.SetColumnSpan(output, 2);
+        layout.Controls.Add(diagnostics, 0, 3);
+    }
+
+    Control BuildLibrary()
+    {
+        TableLayoutPanel rail = Grid(1, 2, GameColors.Rail);
+        rail.Padding = new Padding(10, 2, 10, 10);
+        rail.Margin = new Padding(0, 0, 2, 0);
+        rail.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        rail.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        Label title = Caption("插件列表", 12F, GameColors.Text);
+        title.Padding = new Padding(6, 0, 0, 0);
+        title.Paint += DrawSectionRule;
+        rail.Controls.Add(title, 0, 0);
+
+        table.AccessibleName = "插件列表";
+        table.Dock = DockStyle.Fill;
+        table.Margin = Padding.Empty;
+        table.ReadOnly = true;
+        table.AllowUserToAddRows = table.AllowUserToDeleteRows = false;
+        table.AllowUserToResizeRows = table.AllowUserToResizeColumns = false;
+        table.MultiSelect = false;
+        table.RowHeadersVisible = false;
+        table.ColumnHeadersVisible = false;
+        table.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        table.BackgroundColor = GameColors.Rail;
+        table.BorderStyle = BorderStyle.None;
+        table.CellBorderStyle = DataGridViewCellBorderStyle.None;
+        table.AutoGenerateColumns = false;
+        table.ScrollBars = ScrollBars.Vertical;
+        table.DefaultCellStyle = new DataGridViewCellStyle {
+            BackColor = GameColors.Rail, ForeColor = GameColors.Text,
+            SelectionBackColor = GameColors.Selected, SelectionForeColor = GameColors.Text,
+            Padding = new Padding(10, 0, 0, 0), Font = Font };
+        string[] labels = {"平台", "随包版本", "已装版本", "文件状态", "快捷键"};
+        for (int i = 0; i < labels.Length; i++) {
+            table.Columns.Add(new DataGridViewTextBoxColumn {
+                HeaderText = labels[i], Visible = i == 0,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                SortMode = DataGridViewColumnSortMode.NotSortable });
+        }
+        table.CellPainting += PaintLibraryCell;
+        table.CurrentCellChanged += delegate { ShowSelected(); };
+        rail.Controls.Add(table, 0, 1);
+        return rail;
+    }
+
+    void PaintLibraryCell(object sender, DataGridViewCellPaintingEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.ColumnIndex != 0) return;
+        e.Handled = true;
+        Graphics g = e.Graphics;
+        float scale = g.DpiX / 96F;
+        Rectangle cell = e.CellBounds;
+        using (Brush rail = new SolidBrush(GameColors.Rail)) g.FillRectangle(rail, cell);
+        RectangleF row = new RectangleF(cell.Left + scale, cell.Top + 2 * scale,
+            cell.Width - 2 * scale, cell.Height - 4 * scale);
+        if (row.Width < 12 || row.Height < 12) return;
+        bool selected = (e.State & DataGridViewElementStates.Selected) != 0;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (GraphicsPath shape = GameDrawing.Rounded(row, 5 * scale)) {
+            using (Brush card = new SolidBrush(GameColors.Row)) g.FillPath(card, shape);
+            if (selected) {
+                System.Drawing.Drawing2D.GraphicsState state = g.Save();
+                g.SetClip(shape, CombineMode.Intersect);
+                RectangleF glow = new RectangleF(row.Left, row.Top, Math.Min(74 * scale, row.Width), row.Height);
+                using (LinearGradientBrush tint = new LinearGradientBrush(glow, GameColors.Current, GameColors.Row, 0F))
+                    g.FillRectangle(tint, glow);
+                g.Restore(state);
+                if (table.Focused && ShowFocusCues) {
+                    using (Pen focus = new Pen(GameColors.Icon, scale)) g.DrawPath(focus, shape);
+                }
+            }
+        }
+
+        int x = (int)(row.Left + 10 * scale);
+        int mid = (int)(row.Top + row.Height / 2);
+        int size = Math.Max(5, (int)(9 * scale));
+        Dictionary<string, object> item = table.Rows[e.RowIndex].Tag as Dictionary<string, object>;
+        if (selected) {
+            int[] heights = {size, size / 2, size + size / 3};
+            for (int i = 0; i < heights.Length; i++) {
+                RectangleF bar = new RectangleF(x + i * 4 * scale, mid + size / 2 - heights[i], 2 * scale, heights[i]);
+                GameDrawing.ChromaticBar(g, bar, scale);
+            }
+        } else {
+            using (Pen mark = new Pen(GameColors.Icon, scale)) {
+                g.DrawRectangle(mark, x + 1, mid - size / 2, size, size);
+                if (Flag(item, "Enabled"))
+                    g.DrawLines(mark, new[] {new PointF(x + 3 * scale, mid), new PointF(x + 5 * scale, mid + 2 * scale),
+                        new PointF(x + 9 * scale, mid - 3 * scale)});
+            }
+        }
+
+        int left = x + (int)(23 * scale);
+        int right = (int)row.Right - (int)(8 * scale);
+        int keyWidth = (int)(38 * scale);
+        int half = (int)(row.Height / 2);
+        Rectangle name = new Rectangle(left, (int)row.Top + (int)(2 * scale), Math.Max(0, right - left), half);
+        Rectangle status = new Rectangle(left, name.Bottom, Math.Max(0, right - keyWidth - left), (int)row.Height - half - (int)(2 * scale));
+        Rectangle key = new Rectangle(right - keyWidth, status.Top, keyWidth, status.Height);
+        TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+        TextRenderer.DrawText(g, Convert.ToString(e.Value), e.CellStyle.Font, name, GameColors.Text, flags);
+        TextRenderer.DrawText(g, Value(item, "State"), rowSubFont, status, GameColors.Secondary, flags);
+        TextRenderer.DrawText(g, Value(item, "Hotkey"), rowSubFont, key, GameColors.Icon, flags | TextFormatFlags.Right);
+    }
+
+    Control BuildSelection()
+    {
+        TableLayoutPanel panel = Grid(1, 7, GameColors.Surface);
+        panel.Padding = new Padding(17, 10, 17, 12);
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 29));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+
+        detailTitle.Font = new Font(Font.FontFamily, 18F);
+        detailTitle.Dock = DockStyle.Fill;
+        detailTitle.Margin = Padding.Empty;
+        detailTitle.TextAlign = ContentAlignment.MiddleLeft;
+        detailTitle.AutoEllipsis = true;
+        detailTitle.Paint += DrawSectionRule;
+        panel.Controls.Add(detailTitle, 0, 0);
+
+        metadata.Dock = DockStyle.Fill;
+        metadata.Margin = Padding.Empty;
+        metadata.TextAlign = ContentAlignment.MiddleLeft;
+        metadata.ForeColor = GameColors.Secondary;
+        metadata.AutoEllipsis = true;
+        panel.Controls.Add(metadata, 0, 1);
+        TableLayoutPanel usageHeader = Grid(2, 1, GameColors.Surface);
+        usageHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        usageHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 111));
+        usageTitle.Text = "游戏内使用";
+        usageTitle.Dock = DockStyle.Fill;
+        usageTitle.Margin = Padding.Empty;
+        usageTitle.TextAlign = ContentAlignment.MiddleLeft;
+        usageTitle.ForeColor = GameColors.Text;
+        usageHeader.Controls.Add(usageTitle, 0, 0);
+        AddButton(usageHeader, toggleNotes, "展开完整说明", 1, 0, false);
+        toggleNotes.Click += delegate {
+            notesExpanded = !notesExpanded;
+            ShowSelected();
+        };
+        panel.Controls.Add(usageHeader, 0, 2);
+        ConfigureText(details, "当前插件使用说明", GameColors.Surface);
+        details.Margin = new Padding(0, 5, 0, 6);
+        panel.Controls.Add(details, 0, 3);
+
+        TableLayoutPanel actions = Grid(3, 2, GameColors.Surface);
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        AddButton(actions, install, "安装 / 修复", 0, 0, true);
+        install.AccessibleDescription = "安装或修复至随包版本";
+        actions.SetColumnSpan(install, 2);
+        AddButton(actions, verify, "校验安装包", 2, 0, false);
+        AddButton(actions, undo, "撤回上次操作", 0, 1, false);
+        AddButton(actions, enable, "重新启用", 1, 1, false);
+        AddButton(actions, disable, "停用", 2, 1, false);
+        panel.Controls.Add(actions, 0, 4);
+        panel.SetRowSpan(actions, 2);
+        footer.Text = "修改插件前请先退出游戏。";
+        footer.Dock = DockStyle.Fill;
+        footer.Margin = Padding.Empty;
+        footer.ForeColor = GameColors.Muted;
+        footer.TextAlign = ContentAlignment.BottomLeft;
+        footer.AutoEllipsis = true;
+        panel.Controls.Add(footer, 0, 6);
+        return panel;
+    }
+
+    static void ConfigureText(TextBox field, string name, Color background)
+    {
+        field.AccessibleName = name;
+        field.Dock = DockStyle.Fill;
+        field.Multiline = true;
+        field.ReadOnly = true;
+        field.WordWrap = true;
+        field.BorderStyle = BorderStyle.None;
+        field.ScrollBars = ScrollBars.Vertical;
+        field.BackColor = background;
+        field.ForeColor = GameColors.Muted;
+    }
+
+    static void AddButton(TableLayoutPanel layout, Button button, string caption, int column, int row, bool primary)
+    {
+        button.Text = caption;
+        button.Dock = DockStyle.Fill;
+        button.Margin = new Padding(0, 2, 4, 2);
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
+        button.UseVisualStyleBackColor = false;
+        button.Cursor = Cursors.Hand;
+        button.BackColor = primary ? GameColors.Selected : layout.BackColor;
+        button.ForeColor = GameColors.Text;
+        ((MusicButton)button).Primary = primary;
+        layout.Controls.Add(button, column, row);
+    }
+
     static string Value(Dictionary<string,object> obj,string key) {object value;return obj!=null&&obj.TryGetValue(key,out value)&&value!=null?Convert.ToString(value):"";}
     static bool Flag(Dictionary<string,object> obj,string key) {object value;return obj!=null&&obj.TryGetValue(key,out value)&&value is bool&&(bool)value;}
     static IEnumerable<object> Items(Dictionary<string,object> obj,string key) {object value;if(obj!=null&&obj.TryGetValue(key,out value)&&value is IEnumerable&&!(value is string)) foreach(object x in (IEnumerable)value) yield return x;}
     Dictionary<string,object> Selected() {return table.CurrentRow==null?null:table.CurrentRow.Tag as Dictionary<string,object>;}
+    void ClearScan()
+    {
+        scannedPath = "";
+        currentStatus = null;
+        suiteBlockers.Clear();
+        blocked = true;
+        table.Rows.Clear();
+        ShowSelected();
+    }
     void LoadStatus(Dictionary<string,object> status) {
         if(!Flag(status,"Ok")) {Log(Value(status,"Message"));return;}
         previousId=Selected()==null?previousId:Value(Selected(),"Id");table.Rows.Clear();int active=0,stopped=0;
@@ -113,27 +444,125 @@ internal sealed class ManagerWindow : Form
             Dictionary<string,object> p=(Dictionary<string,object>)item;
             int n=table.Rows.Add(Value(p,"Name"),Value(p,"Version"),string.IsNullOrEmpty(Value(p,"InstalledVersion"))?"—":Value(p,"InstalledVersion"),Value(p,"State"),Value(p,"Hotkey"));table.Rows[n].Tag=p;
             if(Flag(p,"Enabled")) active++;else if(Flag(p,"Disabled")) stopped++;
-            table.Rows[n].Cells[3].Style.ForeColor=Flag(p,"Enabled")?Color.FromArgb(172,217,215):muted;
-            if(Flag(p,"NeedsRepair")||!Flag(p,"PackageOk"))table.Rows[n].DefaultCellStyle.ForeColor=Color.FromArgb(237,185,183);
+            table.Rows[n].Cells[0].ToolTipText = Value(p, "Name") + " · " + Value(p, "State") + " · " + Value(p, "Hotkey");
         }
-        blocked=true;object diagObject;
-        if(status.TryGetValue("Diagnostics",out diagObject)) {
-            Dictionary<string,object> diag=(Dictionary<string,object>)diagObject;StringBuilder diagText=new StringBuilder();int count=0;
-            foreach(object item in Items(diag,"Blockers")){diagText.AppendLine("需处理 · "+item);count++;}
-            foreach(object item in Items(diag,"Messages"))diagText.AppendLine(Convert.ToString(item));blocked=count>0;
-            output.Text=diagText.ToString();
-            if(!string.IsNullOrEmpty(lastMessage))Log(lastMessage);
-        }
-        summary.Text=table.Rows.Count+" 个插件（含进度、倍速）  ·  "+active+" 个启用  ·  "+stopped+" 个停用"+(blocked?"  ·  请查看下方检查结果":"  ·  可以管理插件");
+        object diagObject;
+        status.TryGetValue("Diagnostics", out diagObject);
+        var diag = diagObject as Dictionary<string,object>;
+        suiteBlockers.Clear();
+        if (diag == null) suiteBlockers.Add("未取得目录检查结果，请重新扫描。");
+        foreach (object reason in Items(diag, "Blockers")) suiteBlockers.Add(Convert.ToString(reason));
+        blocked = suiteBlockers.Count > 0;
+        AddSuiteModuleBlockers(suiteBlockers, Items(status, "Plugins"));
+        var diagText = new StringBuilder();
+        foreach (string reason in suiteBlockers) diagText.AppendLine("整合安装需处理 · " + reason);
+        foreach (object message in Items(diag, "Messages")) diagText.AppendLine(Convert.ToString(message));
+        output.Text = diagText.ToString();
+        if(!string.IsNullOrEmpty(lastMessage))Log(lastMessage);
+        summary.Text=table.Rows.Count+" 个插件  ·  "+active+" 个启用  ·  "+stopped+" 个停用"+(suiteBlockers.Count>0?"  ·  有待处理事项":"");
         foreach(DataGridViewRow row in table.Rows)if(Value((Dictionary<string,object>)row.Tag,"Id")==previousId){table.CurrentCell=row.Cells[0];break;}
         ShowSelected();
     }
-    void ShowSelected() {Dictionary<string,object> p=Selected();if(p==null){detailTitle.Text="选择一个音乐平台";details.Clear();UpdateButtons();return;}
-        detailTitle.Text=Value(p,"Name")+"  /  "+Value(p,"Hotkey");StringBuilder text=new StringBuilder(Value(p,"Hint"));
-        foreach(object note in Items(p,"Notes"))text.AppendLine().Append(Convert.ToString(note));
-        if(Flag(p,"CanUndo"))text.AppendLine().Append("可撤回该平台最近一次由本管理器完成的操作；共享框架保留。");details.Text=text.ToString();UpdateButtons();}
+    void ShowSelected()
+    {
+        Dictionary<string,object> plugin = Selected();
+        string id = Value(plugin, "Id");
+        if (id != displayedId) {
+            displayedId = id;
+            notesExpanded = false;
+        }
+        toggleNotes.Enabled = plugin != null;
+        toggleNotes.Text = notesExpanded ? "收起完整说明" : "展开完整说明";
+        usageTitle.Text = notesExpanded ? "完整说明" : "游戏内使用";
+        details.AccessibleName = notesExpanded ? "完整插件说明" : "游戏内入口和用途";
+        details.ScrollBars = notesExpanded ? ScrollBars.Vertical : ScrollBars.None;
+        if (plugin == null) {
+            detailTitle.Text = "选择一个插件";
+            metadata.Text = "";
+            details.Clear();
+            UpdateButtons();
+            return;
+        }
+        detailTitle.Text = Value(plugin, "Name");
+        string installed = Value(plugin, "InstalledVersion");
+        metadata.Text = "随包  " + Value(plugin, "Version") + "     已装  " +
+            (string.IsNullOrEmpty(installed) ? "—" : installed) + "     " + Value(plugin, "State");
+        if (notesExpanded) {
+            StringBuilder text = new StringBuilder(Value(plugin, "Hint").Replace("。 ", "。" + Environment.NewLine));
+            foreach (object note in Items(plugin, "Notes"))
+                text.AppendLine().Append(Convert.ToString(note));
+            if (Flag(plugin, "CanUndo"))
+                text.AppendLine().Append("可撤回这个插件最近一次由管理器完成的操作，共享框架会保留。");
+            details.Text = text.ToString();
+        } else {
+            string hotkey = Value(plugin, "Hotkey");
+            string entry = hotkey == "自动" ? "在游戏播放音轨时自动运行。" : "在游戏内按 " + hotkey + " 打开" + Value(plugin, "Name") + "。";
+            string purpose = Value(plugin, "Hint").Split('。')[0];
+            if (id == "netease") purpose = "扫码登录后，选择网易云歌单，在游戏内播放";
+            else if (id == "qqofficial") {
+                entry = "在游戏内按 " + hotkey + " 打开 QQ 音乐选歌面板。";
+                purpose = "选中歌曲后，由 QQ 音乐官方播放页播放";
+            }
+            else if (id == "progress") purpose = "按音轨保存播放进度，下次点播时从上次的位置继续";
+            else if (id == "speed") purpose = "将歌曲速度调为 0.5× 至 2×，切歌或重启后沿用设置";
+            string conflict = Value(plugin, "Conflict");
+            details.Text = entry + Environment.NewLine + purpose + "。" +
+                (string.IsNullOrEmpty(conflict) ? "" : Environment.NewLine + conflict);
+        }
+        UpdateButtons();
+    }
+
     void UpdateButtons() {Dictionary<string,object> p=Selected();bool ready=!busy&&p!=null&&scannedPath==paths.Text.Trim().TrimEnd('\\')&&!string.IsNullOrEmpty(scannedPath);
-        install.Enabled=ready&&!blocked&&Flag(p,"PackageOk")&&!Flag(p,"NewerInstalled");enable.Enabled=ready&&!blocked&&Flag(p,"Disabled")&&!Flag(p,"Enabled")&&!Flag(p,"NeedsRepair")&&Flag(p,"PackageOk")&&!Flag(p,"NewerInstalled");disable.Enabled=ready&&Flag(p,"Enabled");undo.Enabled=ready&&Flag(p,"CanUndo");verify.Enabled=!busy&&p!=null;export.Enabled=!busy&&!string.IsNullOrEmpty(scannedPath)&&scannedPath==paths.Text.Trim().TrimEnd('\\');scan.Enabled=browse.Enabled=paths.Enabled=!busy;}
+        bool compatible=ready&&string.IsNullOrEmpty(Value(p,"Conflict"));
+        UpdateSuiteButton();
+        install.Enabled=compatible&&!blocked&&Flag(p,"PackageOk")&&!Flag(p,"NewerInstalled");enable.Enabled=compatible&&!blocked&&Flag(p,"Disabled")&&!Flag(p,"Enabled")&&!Flag(p,"NeedsRepair")&&Flag(p,"PackageOk")&&!Flag(p,"NewerInstalled");disable.Enabled=ready&&Flag(p,"Enabled");undo.Enabled=ready&&Flag(p,"CanUndo");verify.Enabled=!busy&&p!=null;export.Enabled=!busy&&!string.IsNullOrEmpty(scannedPath)&&scannedPath==paths.Text.Trim().TrimEnd('\\');scan.Enabled=browse.Enabled=paths.Enabled=!busy;}
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) rowSubFont.Dispose();
+        base.Dispose(disposing);
+    }
+    void UpdateSuiteButton()
+    {
+        string path = paths.Text.Trim().TrimEnd('\\');
+        string reason;
+        if (busy) reason = jobAction == "Status" ? "正在扫描，请稍候。" :
+            jobAction == "InstallSuite" ? "正在安装六个平台和音乐入口，请稍候。" : "请等待当前操作完成。";
+        else if (path.Length == 0) reason = "请先选择游戏目录并扫描。";
+        else if (path != scannedPath || currentStatus == null) reason = "请点击「扫描 / 刷新」检查当前目录。";
+        else if (suiteBlockers.Count > 0) reason =
+            (suiteBlockers.Count > 1 ? "共 " + suiteBlockers.Count + " 项需处理，详见检查结果。 " : "") + suiteBlockers[0];
+        else if (Selected() == null || blocked) reason = "未取得完整的插件列表，请重新扫描。";
+        else reason = "";
+
+        suite.Enabled = reason.Length == 0;
+        suiteNotice.Text = "整合安装 · " + (suite.Enabled ? "已就绪，可以安装六个平台、F4 入口和播放倍速。" : reason);
+        suiteNotice.ForeColor = suite.Enabled ? GameColors.Cyan : GameColors.Secondary;
+    }
+
+    static void AddSuiteModuleBlockers(List<string> reasons, IEnumerable<object> plugins)
+    {
+        var required = new Dictionary<string,string> {
+            {"hub", "音乐平台入口"}, {"netease", "网易云音乐"}, {"qqofficial", "QQ 音乐"},
+            {"kugou", "酷狗音乐"}, {"bilibili", "B 站音频"}, {"ximalaya", "喜马拉雅"},
+            {"saltplayer", "椒盐 / 本地音乐"}, {"speed", "播放倍速"}
+        };
+        foreach (object plugin in plugins) {
+            var item = plugin as Dictionary<string,object>;
+            string id = Value(item, "Id");
+            if (!required.ContainsKey(id)) continue;
+            string name = required[id];
+            required.Remove(id);
+            if (!Flag(item, "PackageOk"))
+                reasons.Add(name + "的安装包校验失败，请重新完整解压整合包。");
+            string conflict = Value(item, "Conflict");
+            if (conflict.Length > 0) reasons.Add(conflict);
+            if (Flag(item, "NewerInstalled"))
+                reasons.Add(name + "已装 " + Value(item, "InstalledVersion") + "，高于随包 " +
+                    Value(item, "Version") + "，请使用相应版本的整合包。");
+        }
+        foreach (string missing in required.Values)
+            reasons.Add("清单中缺少" + missing + "模块，请重新完整解压整合包并扫描。");
+    }
     void SetBusy(bool value) {busy=value;UseWaitCursor=value;UpdateButtons();}
     void Log(string message) {output.AppendText(Environment.NewLine+message+Environment.NewLine);output.SelectionStart=output.TextLength;output.ScrollToCaret();}
     void Start(string action) {
@@ -142,7 +571,7 @@ internal sealed class ManagerWindow : Form
         if(action!="Status"&&action!="Verify"&&(jobPath!=scannedPath||string.IsNullOrEmpty(jobPath))){Log("请先扫描当前游戏目录。");return;}
         jobOutput="";
         if(action=="Export")using(SaveFileDialog dialog=new SaveFileDialog()){dialog.Title="导出错误报告";dialog.Filter="错误报告 (*.zip)|*.zip";dialog.FileName="ChillMusic-Report-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".zip";dialog.OverwritePrompt=true;if(dialog.ShowDialog(this)!=DialogResult.OK)return;jobOutput=dialog.FileName;}
-        jobAction=action;jobId=p==null?"":Value(p,"Id");SetBusy(true);summary.Text=action=="Status"?"正在扫描插件文件与共享框架…":"正在处理，请稍候…";worker.RunWorkerAsync();
+        jobAction=action;jobId=p==null || action=="InstallSuite"?"":Value(p,"Id");SetBusy(true);summary.Text=action=="Status"?"正在扫描插件文件与共享框架…":action=="InstallSuite"?"正在安装六个平台和音乐入口…":"正在处理，请稍候…";worker.RunWorkerAsync();
     }
     static string Quote(string arg) {
         StringBuilder result=new StringBuilder("\"");int slashes=0;
@@ -171,8 +600,10 @@ internal sealed class ManagerWindow : Form
             string path=Path.GetFullPath(Path.Combine(library,@"steamapps\common",folder));if(File.Exists(Path.Combine(path,"Chill With You.exe"))&&Directory.Exists(Path.Combine(path,@"Chill With You_Data\Managed")))found.Add(path);}
         return found;
     }
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread] static int Main(string[] args) {
         try {string game="",render="";for(int i=0;i<args.Length;i++){if(args[i]=="--game"&&i+1<args.Length)game=args[++i];else if(args[i]=="--render"&&i+1<args.Length)render=args[++i];else throw new ArgumentException("不支持的启动参数。");}
+            SetProcessDPIAware();
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             using(ManagerWindow window=new ManagerWindow(game,!string.IsNullOrEmpty(render)))
             {
@@ -196,72 +627,129 @@ internal sealed class ManagerWindow : Form
     }
 }
 
-internal static class NightDrawing
+internal static class GameColors
 {
-    internal static GraphicsPath Rounded(RectangleF rect,float radius)
+    internal static readonly Color Window = Color.FromArgb(22, 25, 42);
+    internal static readonly Color Rail = Color.FromArgb(28, 31, 48);
+    internal static readonly Color Surface = Color.FromArgb(36, 37, 57);
+    internal static readonly Color Inset = Color.FromArgb(21, 25, 42);
+    internal static readonly Color Row = Color.FromArgb(44, 41, 70);
+    internal static readonly Color Selected = Color.FromArgb(65, 62, 87);
+    internal static readonly Color Current = Color.FromArgb(112, 66, 67);
+    internal static readonly Color Text = Color.FromArgb(252, 252, 252);
+    internal static readonly Color Muted = Color.FromArgb(198, 197, 218);
+    internal static readonly Color Secondary = Color.FromArgb(213, 211, 227);
+    internal static readonly Color Icon = Color.FromArgb(153, 153, 190);
+    internal static readonly Color Line = Color.FromArgb(99, 99, 126);
+    internal static readonly Color Cyan = Color.FromArgb(106, 230, 231);
+    internal static readonly Color Pink = Color.FromArgb(232, 102, 171);
+}
+
+internal static class GameDrawing
+{
+    internal static GraphicsPath Rounded(RectangleF bounds, float radius)
     {
-        GraphicsPath path=new GraphicsPath();float d=Math.Min(radius*2,Math.Min(rect.Width,rect.Height));
-        path.AddArc(rect.X,rect.Y,d,d,180,90);path.AddArc(rect.Right-d,rect.Y,d,d,270,90);
-        path.AddArc(rect.Right-d,rect.Bottom-d,d,d,0,90);path.AddArc(rect.X,rect.Bottom-d,d,d,90,90);path.CloseFigure();return path;
+        float d = Math.Max(1, Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height)));
+        GraphicsPath path = new GraphicsPath();
+        path.AddArc(bounds.Left, bounds.Top, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Top, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.Left, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    internal static void ChromaticBar(Graphics g, RectangleF bar, float offset)
+    {
+        using (Brush cyan = new SolidBrush(GameColors.Cyan))
+        using (Brush pink = new SolidBrush(GameColors.Pink))
+        using (Brush white = new SolidBrush(GameColors.Text)) {
+            g.FillRectangle(cyan, bar.X - offset, bar.Y, bar.Width, bar.Height);
+            g.FillRectangle(pink, bar.X + offset, bar.Y, bar.Width, bar.Height);
+            g.FillRectangle(white, bar);
+        }
     }
 }
-internal sealed class NightButton : Button
+
+internal sealed class MusicMark : Control
+{
+    internal MusicMark() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float scale = g.DpiX / 96F;
+        float top = (Height - 25 * scale) / 2;
+        g.TranslateTransform(0, top);
+        g.ScaleTransform(scale, scale);
+        using (Pen rim = new Pen(GameColors.Line, 1.2F)) g.DrawEllipse(rim, 1, 1, 23, 23);
+        Color[] colors = {GameColors.Cyan, GameColors.Pink, GameColors.Text};
+        float[] offset = {-0.9F, 0.9F, 0};
+        for (int i = 0; i < colors.Length; i++) {
+            float dx = offset[i];
+            using (Pen note = new Pen(colors[i], 1.5F))
+            using (Brush dot = new SolidBrush(colors[i])) {
+                g.DrawLines(note, new[] {new PointF(10 + dx, 16), new PointF(10 + dx, 8),
+                    new PointF(16 + dx, 7), new PointF(16 + dx, 15)});
+                g.FillEllipse(dot, 7 + dx, 14, 4, 3);
+                g.FillEllipse(dot, 13 + dx, 13, 4, 3);
+            }
+        }
+    }
+}
+
+internal sealed class MusicButton : Button
 {
     internal bool Primary;
-    bool hover,down;
-    internal NightButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);}
-    protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}
-    protected override void OnMouseLeave(EventArgs e){hover=down=false;Invalidate();base.OnMouseLeave(e);}
-    protected override void OnMouseDown(MouseEventArgs e){down=true;Invalidate();base.OnMouseDown(e);}
-    protected override void OnMouseUp(MouseEventArgs e){down=false;Invalidate();base.OnMouseUp(e);}
-    protected override void OnEnabledChanged(EventArgs e){Invalidate();base.OnEnabledChanged(e);}
-    protected override void OnGotFocus(EventArgs e){Invalidate();base.OnGotFocus(e);}
-    protected override void OnLostFocus(EventArgs e){Invalidate();base.OnLostFocus(e);}
+    bool hover, down;
+    internal MusicButton()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+    }
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover = down = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+    protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        Graphics g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Color.FromArgb(25,25,42):Parent.BackColor);
-        Color fill=!Enabled?Color.FromArgb(31,31,47):down?Color.FromArgb(78,71,104):hover?Color.FromArgb(63,59,83):BackColor;
-        Color edge=!Enabled?Color.FromArgb(65,62,81):Primary?Color.FromArgb(177,164,201):Color.FromArgb(106,101,129);
-        using(GraphicsPath shape=NightDrawing.Rounded(new RectangleF(0.75f,0.75f,Width-1.5f,Height-1.5f),Height/2f-1))
-        using(Brush brush=new SolidBrush(fill))using(Pen pen=new Pen(edge,1f)){g.FillPath(brush,shape);g.DrawPath(pen,shape);}
-        if(Primary&&Enabled){using(Pen cyan=new Pen(Color.FromArgb(115,207,219),1.1f))g.DrawArc(cyan,2,2,Height-5,Height-5,140,100);using(Pen pink=new Pen(Color.FromArgb(223,113,181),1.1f))g.DrawArc(pink,Width-Height+2,2,Height-5,Height-5,-40,100);}
-        TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled?ForeColor:Color.FromArgb(119,116,139),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
-        if(Focused&&ShowFocusCues){using(GraphicsPath shape=NightDrawing.Rounded(new RectangleF(4,4,Width-8,Height-8),Height/2f-4))using(Pen pen=new Pen(Color.FromArgb(207,204,228),1)){pen.DashStyle=DashStyle.Dot;g.DrawPath(pen,shape);}}
+        Graphics g = e.Graphics;
+        g.Clear(Parent.BackColor);
+        if (Width < 5 || Height < 5) return;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float scale = g.DpiX / 96F;
+        Color fill = !Enabled ? Parent.BackColor : down ? GameColors.Row : hover ? GameColors.Selected : BackColor;
+        Color edge = !Enabled ? Color.FromArgb(75, 75, 95) : Primary || Focused ? GameColors.Secondary : GameColors.Line;
+        RectangleF area = new RectangleF(scale, scale, Width - 2 * scale - 1, Height - 2 * scale - 1);
+        using (GraphicsPath shape = GameDrawing.Rounded(area, Math.Min(12 * scale, Height / 2F)))
+        using (Brush brush = new SolidBrush(fill))
+        using (Pen line = new Pen(edge, Focused && ShowFocusCues ? 2 * scale : scale)) {
+            g.FillPath(brush, shape);
+            g.DrawPath(line, shape);
+        }
+        if (Primary && Enabled) {
+            RectangleF left = new RectangleF(area.Left, area.Top, 20 * scale, area.Height);
+            RectangleF right = new RectangleF(area.Right - 20 * scale, area.Top, 20 * scale, area.Height);
+            using (Pen cyan = new Pen(GameColors.Cyan, 1.2F * scale)) g.DrawArc(cyan, left, 137, 80);
+            using (Pen pink = new Pen(GameColors.Pink, 1.2F * scale)) g.DrawArc(pink, right, -42, 80);
+        }
+        TextRenderer.DrawText(g, Text, Font, ClientRectangle, Enabled ? ForeColor : GameColors.Icon,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
     }
 }
-internal sealed class NightPanel : Panel
+
+internal sealed class MusicComboBox : ComboBox
 {
-    internal NightPanel(){DoubleBuffered=true;}
-    protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);using(Pen edge=new Pen(Color.FromArgb(86,81,111)))e.Graphics.DrawRectangle(edge,0,0,Width-1,Height-1);}
-}
-internal sealed class NightHeader : Panel
-{
-    internal NightHeader(){DoubleBuffered=true;}
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        Graphics g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(LinearGradientBrush wash=new LinearGradientBrush(ClientRectangle,Color.FromArgb(32,34,55),Color.FromArgb(43,31,55),0f))g.FillRectangle(wash,ClientRectangle);
-        Rectangle ring=new Rectangle(28,24,62,62);
-        using(Brush fill=new SolidBrush(Color.FromArgb(32,31,51)))g.FillEllipse(fill,ring);
-        using(Pen line=new Pen(Color.FromArgb(124,116,154),1.4f))g.DrawEllipse(line,ring);
-        using(Pen cyan=new Pen(Color.FromArgb(105,205,220),1.5f))g.DrawArc(cyan,26,22,66,66,125,150);
-        using(Pen pink=new Pen(Color.FromArgb(222,100,175),1.5f))g.DrawArc(pink,26,22,66,66,-55,150);
-        using(Pen icon=new Pen(Color.FromArgb(218,210,237),2.5f))
-        {g.DrawArc(icon,44,39,30,30,180,180);g.DrawLine(icon,44,53,44,65);g.DrawLine(icon,74,53,74,65);g.DrawRectangle(icon,44,55,5,12);g.DrawRectangle(icon,69,55,5,12);}
-        for(int y=Height-18;y<Height;y+=4)for(int x=(y%8);x<Width;x+=8)
-        {int alpha=8+(Height-y);using(Brush dot=new SolidBrush(Color.FromArgb(alpha,195,180,220)))g.FillEllipse(dot,x,y,1.4f,1.4f);}
-        using(Pen edge=new Pen(Color.FromArgb(62,57,82)))g.DrawLine(edge,0,Height-1,Width,Height-1);
-        base.OnPaint(e);
-    }
-}
-internal sealed class NightComboBox : ComboBox
-{
-    internal NightComboBox(){FlatStyle=FlatStyle.Flat;DrawMode=DrawMode.OwnerDrawFixed;ItemHeight=24;}
+    internal MusicComboBox() { FlatStyle = FlatStyle.Flat; DrawMode = DrawMode.OwnerDrawFixed; }
     protected override void OnDrawItem(DrawItemEventArgs e)
     {
-        bool selected=(e.State&DrawItemState.Selected)!=0;
-        using(Brush fill=new SolidBrush(selected?Color.FromArgb(69,62,92):Color.FromArgb(38,38,58)))e.Graphics.FillRectangle(fill,e.Bounds);
-        if(e.Index>=0)TextRenderer.DrawText(e.Graphics,GetItemText(Items[e.Index]),Font,e.Bounds,ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.Left|TextFormatFlags.EndEllipsis);
+        bool selected = (e.State & DrawItemState.Selected) != 0;
+        using (Brush fill = new SolidBrush(selected ? GameColors.Selected : GameColors.Inset))
+            e.Graphics.FillRectangle(fill, e.Bounds);
+        if (e.Index >= 0)
+            TextRenderer.DrawText(e.Graphics, GetItemText(Items[e.Index]), Font, e.Bounds, ForeColor,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         e.DrawFocusRectangle();
     }
 }

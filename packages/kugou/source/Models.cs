@@ -35,6 +35,8 @@ namespace ChillKuGouPlaylist
             if (Regex.IsMatch(value, @"^collection_\d+_\d+_\d+_\d+$")) return value;
             Uri uri;
             if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || (uri.Scheme != "https" && uri.Scheme != "http") || !string.IsNullOrEmpty(uri.UserInfo) || !(uri.Host == "kugou.com" || uri.Host.EndsWith(".kugou.com", StringComparison.OrdinalIgnoreCase))) return null;
+            Match path = Regex.Match(uri.AbsolutePath, @"^/yy/special/single/(collection_\d+_\d+_\d+_\d+)\.html$");
+            if (path.Success) return path.Groups[1].Value;
             Match match = Regex.Match(Uri.UnescapeDataString(uri.Query), @"(?:^|[?&])(?:global_collection_id|gci|id)=(collection_\d+_\d+_\d+_\d+)(?:&|$)");
             return match.Success ? match.Groups[1].Value : null;
         }

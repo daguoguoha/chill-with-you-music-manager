@@ -12,9 +12,10 @@ function Export([string]$Name){$text=& $shell -NoProfile -NonInteractive -Execut
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function ReadReport([string]$Name){$zip=[IO.Compression.ZipFile]::OpenRead((Join-Path $reports $Name));try{$entry=$zip.GetEntry('report.json');$reader=New-Object IO.StreamReader($entry.Open());try{$reader.ReadToEnd()}finally{$reader.Dispose()}}finally{$zip.Dispose()}}
 try {
+    $catalog=Get-Content (Join-Path $Package 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $r=Export 'missing.zip';Assert $r.Ok $r.Message
     $data=(ReadReport 'missing.zip') | ConvertFrom-Json
-    Assert ($data.LogState -eq 'missing' -and $data.Plugins.Count -eq 7) '缺少日志时应仍可导出全部平台状态'
+    Assert ($data.LogState -eq 'missing' -and $data.Plugins.Count -eq $catalog.Plugins.Count) '缺少日志时应仍可导出全部平台状态'
     Assert (@($data.Plugins | Where-Object State -ne 'missing').Count -eq 0) '未安装状态错误'
     $log=Join-Path $game 'BepInEx\LogOutput.log'
     $secret='REPORT_PRIVATE_SENTINEL'
@@ -80,12 +81,15 @@ try {
     $r=Export 'lyric.zip';Assert $r.Ok $r.Message
     $text=ReadReport 'lyric.zip';$data=$text | ConvertFrom-Json
     Assert ($data.Events.Count -eq 1 -and $data.Events[0].Stage -eq '歌词' -and $data.Events[0].Code -eq 'NETWORK_TIMEOUT' -and -not $text.Contains($secret)) '歌词错误分类或隐私过滤失败'
+    [IO.File]::WriteAllText($log,'[Warning: Netease] 读取歌单失败 stage=歌单 code=API_502 Cookie='+$secret)
+    $r=Export 'playlist.zip';Assert $r.Ok $r.Message
+    $text=ReadReport 'playlist.zip';$data=$text | ConvertFrom-Json
+    Assert ($data.Events.Count -eq 1 -and $data.Events[0].Provider -eq 'netease' -and $data.Events[0].Stage -eq '歌单' -and $data.Events[0].Code -eq 'API_502' -and -not $text.Contains($secret)) '歌单错误分类或隐私过滤失败'
     $content=(1..5100 | ForEach-Object {'[Error: Netease] 网络失败 HTTP 502'}) -join "`n"
     [IO.File]::WriteAllText($log,$content)
     $r=Export 'bounded.zip';Assert $r.Ok $r.Message
     $data=(ReadReport 'bounded.zip') | ConvertFrom-Json
     Assert ($data.LogTruncated -and $data.Events.Count -eq 200) '日志边界错误'
-    $catalog=Get-Content (Join-Path $Package 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $primary=Join-Path $game $catalog.Plugins[0].Primary
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $primary));[IO.File]::WriteAllText(($primary+'.disabled'),'corrupt fixture')
     $r=Export 'integrity.zip';Assert $r.Ok $r.Message

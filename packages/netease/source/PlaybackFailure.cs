@@ -15,7 +15,7 @@ namespace ChillNeteasePlaylist
         internal static bool RetryDownload(bool connectionError, long http)
         { return connectionError || http == 408 || http == 429 || (http >= 500 && http <= 599) || http == 401 || http == 403 || http == 404 || http == 410; }
 
-        internal static PlaybackFailure FromSource(string reason)
+        internal static PlaybackFailure FromSource(string reason, string stage = "取地址")
         {
             string value = (reason ?? "").ToLowerInvariant();
             Match network = Regex.Match(reason ?? "", @"\b(NETWORK_(?:PROXY|TLS|DNS|TIMEOUT|REFUSED|RESET|IO)|RESPONSE)$");
@@ -28,15 +28,15 @@ namespace ChillNeteasePlaylist
                     : kind == "NETWORK_TIMEOUT" ? "连接网易云超时，请恢复网络后重试。"
                     : kind == "RESPONSE" ? "网易云返回的歌曲响应无效，请稍后重试。"
                     : "连接网易云未完成，请恢复网络后重试。";
-                return new PlaybackFailure("取地址", kind, message, true);
+                return new PlaybackFailure(stage, kind, message, true);
             }
             Match code = Regex.Match(value, @"(?:code|status)\s*[:=]?\s*(\d{3})\b");
             string number = code.Success ? code.Groups[1].Value : "";
             if (number == "301" || number == "401" || number == "403")
-                return new PlaybackFailure("取地址", "AUTH_" + number, "网易云拒绝访问，请检查登录状态和歌曲权限。", false);
+                return new PlaybackFailure(stage, "AUTH_" + number, "网易云拒绝访问，请检查登录状态和歌曲权限。", false);
             if (value.Contains("parse") || value.Contains("json"))
-                return new PlaybackFailure("取地址", "RESPONSE", "网易云返回的歌曲响应无效，请稍后重试。", true);
-            return new PlaybackFailure("取地址", number.Length == 0 ? "NETWORK" : "API_" + number,
+                return new PlaybackFailure(stage, "RESPONSE", "网易云返回的歌曲响应无效，请稍后重试。", true);
+            return new PlaybackFailure(stage, number.Length == 0 ? "NETWORK" : "API_" + number,
                 number.Length == 0 ? "连接网易云未完成，请稍后重试。" : "网易云接口返回状态 " + number + "，请稍后重试。", true);
         }
 

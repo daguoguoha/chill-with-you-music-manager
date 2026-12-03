@@ -19,6 +19,7 @@ namespace ChillKuGouPlaylist
             if(path=="/x/web-interface/view")return "VIDEO";
             if(path=="/x/player/playurl" || path=="/x/player/wbi/playurl")return "AUDIO";
             if(path=="/v7/get_all_list")return "PLAYLISTS";
+            if(path=="/v4/get_list_all_file_v3" || path=="/pubsongs/v2/get_other_list_file_nofilt")return "TRACKS";
             if(path=="/verifyservice/v3/get_verify_info")return "VERIFY_INFO";
             if(path=="/v2/get_userinfo_qrcode" || path=="/x/passport-login/web/qrcode/poll")return "QR_POLL";
             if(path=="/v2/qrcode" || path=="/x/passport-login/web/qrcode/generate")return "QR_CREATE";
@@ -26,6 +27,7 @@ namespace ChillKuGouPlaylist
         }
         static string Title(string operation)
         {
+            if (operation == "TRACKS") return "读取歌单曲目";
             switch(operation){case "ACCOUNT":return "读取账号";case "DEVICE":return "初始化设备信息";case "FOLDERS":return "读取收藏夹";case "FAVORITES":return "读取收藏夹内容";case "VIDEO":return "读取视频信息";case "AUDIO":return "读取音频地址";case "PLAYLISTS":return "读取歌单";case "VERIFY_INFO":return "读取验证类型";case "QR_POLL":return "确认扫码结果";case "QR_CREATE":return "获取二维码";default:return "平台请求";}
         }
         public static RequestIssue Http(int status,string path)
