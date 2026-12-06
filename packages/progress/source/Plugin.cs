@@ -30,7 +30,7 @@ namespace ChillAudioProgress
             Instance = this;
             gameObject.hideFlags = HideFlags.HideAndDontSave;
             UnityEngine.Object.DontDestroyOnLoad(gameObject);
-            savingEnabled = Config.Bind("Progress", "Enabled", true, "保存六个平台音频的播放进度。停用不会删除记录。");
+            savingEnabled = Config.Bind("Progress", "Enabled", true, "保存五个游戏内平台的音轨进度。QQ 音乐进度由网页管理。停用不会删除记录。");
             resume = Config.Bind("Progress", "ResumeOnPlay", true, "再次点播相同音频时恢复进度；不自动登录、导入歌单或开始播放。");
             store = new ProgressStore(Path.Combine(Paths.ConfigPath, "ChillAudioProgress", "progress.json"), delegate(string m) { Logger.LogWarning(m); });
             GameObject runtime = new GameObject("ChillAudioProgress.Runtime");
@@ -56,7 +56,7 @@ namespace ChillAudioProgress
                          method.Name.StartsWith("<PlayNextMusic>b__", StringComparison.Ordinal)))
                     { harmony.Patch(method, prefix: new HarmonyMethod(typeof(Plugin), "OnCompleted")); callbacks++; }
                 if (callbacks != 3) throw new NotSupportedException("播放器完成回调与支持版本不同。");
-                Logger.LogInfo("音频进度保存已启用，每 5 秒保存，支持六个平台再次点播续播。");
+                Logger.LogInfo("音频进度保存已启用，每 5 秒保存五个游戏内平台的音轨进度，再次点播时续播。");
             }
             catch (Exception error)
             {

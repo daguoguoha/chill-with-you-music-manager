@@ -31,7 +31,7 @@ namespace ChillPlaybackSpeed
         static readonly float[] presets = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f };
         readonly List<Texture2D> surfaces = new List<Texture2D>();
         Rect rect = new Rect(550, 44, 500, 404);
-        string hint = "播放六个平台的音频后生效。";
+        string hint = "适用于五个游戏内平台，QQ 音乐由网页控制。";
         AudioSource reportedSource;
         float reportedPitch;
         public bool MusicPanelOpen { get { return visible; } }
@@ -42,8 +42,8 @@ namespace ChillPlaybackSpeed
         {
             instance = this;
             gameObject.hideFlags = HideFlags.HideAndDontSave; DontDestroyOnLoad(gameObject);
-            rate = Config.Bind("Speed", "Rate", 1f, new ConfigDescription("六平台音频倍速，0.5～2，步长 0.05；会随速度改变音调。", new AcceptableValueRange<float>(0.5f,2f)));
-            speedEnabled = Config.Bind("Speed", "Enabled", true, "启用六平台音频倍速；不会改变游戏、角色语音或环境音速度。");
+            rate = Config.Bind("Speed", "Rate", 1f, new ConfigDescription("五个游戏内平台的音频倍速，0.5～2，步长 0.05；会随速度改变音调。", new AcceptableValueRange<float>(0.5f,2f)));
+            speedEnabled = Config.Bind("Speed", "Enabled", true, "启用五个游戏内平台的音频倍速；不会改变游戏、角色语音或环境音速度。");
             rate.Value = SpeedController.Rate(rate.Value);
             var runtime = new GameObject("ChillPlaybackSpeed.Runtime"); runtime.hideFlags = HideFlags.HideAndDontSave; DontDestroyOnLoad(runtime);
             host = runtime.AddComponent<SpeedRuntimeHost>(); host.Owner = this;
@@ -52,7 +52,7 @@ namespace ChillPlaybackSpeed
             {
                 foreach (ConstructorInfo ctor in typeof(MusicService).GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
                     harmony.Patch(ctor, postfix: new HarmonyMethod(typeof(Plugin), "Capture"));
-                Logger.LogInfo("六平台播放倍速已接入；F5 设置，0.5×～2×，默认 1×。倍速会改变音调。");
+                Logger.LogInfo("游戏内平台倍速已启用，按 F5 设置，0.5×～2×，默认 1×。倍速会改变音调。");
             }
             catch(Exception e) { failed = true; harmony.UnpatchSelf(); Logger.LogError("倍速未启用：" + e.GetType().Name); }
         }
@@ -79,7 +79,7 @@ namespace ChillPlaybackSpeed
                 controller.Apply(source, info == null ? null : info.UUID, rate.Value, speedEnabled.Value);
                 if (source != null && speedEnabled.Value && (source != reportedSource || Math.Abs(source.pitch-reportedPitch)>0.001f))
                 { reportedSource=source; reportedPitch=source.pitch; Logger.LogInfo("音乐音源实际倍速：" + source.pitch.ToString("0.##",CultureInfo.InvariantCulture) + "×"); }
-                hint = source == null ? "播放六个平台的音频后生效。" : speedEnabled.Value ? "当前音频 · " + DisplayRate() : "倍速已关闭，按原速度播放。";
+                hint = source == null ? "适用于五个游戏内平台，QQ 音乐由网页控制。" : speedEnabled.Value ? "当前音频 · " + DisplayRate() : "倍速已关闭，按原速度播放。";
             }
             catch(Exception e) { controller.Release(); failed = true; Logger.LogWarning("倍速暂不可用：" + e.GetType().Name); }
         }

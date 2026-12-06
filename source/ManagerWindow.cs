@@ -174,7 +174,7 @@ internal sealed class ManagerWindow : Form
         AddButton(directory, browse, "选择目录", 2, 0, false);
         AddButton(directory, scan, "扫描 / 刷新", 3, 0, false);
         AddButton(directory, suite, "安装六平台整合", 4, 0, true);
-        suite.AccessibleDescription = "安装并启用六个音乐平台、F4 统一入口和 F5 播放倍速";
+        suite.AccessibleDescription = "安装六个平台、F4 入口和五个游戏内平台的 F5 倍速。逐曲进度保存可单独安装。";
         suiteNotice.AccessibleName = "六平台整合安装状态";
         suiteNotice.Dock = DockStyle.Fill;
         suiteNotice.Margin = Padding.Empty;
@@ -496,15 +496,8 @@ internal sealed class ManagerWindow : Form
             details.Text = text.ToString();
         } else {
             string hotkey = Value(plugin, "Hotkey");
-            string entry = hotkey == "自动" ? "在游戏播放音轨时自动运行。" : "在游戏内按 " + hotkey + " 打开" + Value(plugin, "Name") + "。";
+            string entry = hotkey == "自动" ? "播放时自动运行。" : "在游戏内按 " + hotkey + " 打开面板。";
             string purpose = Value(plugin, "Hint").Split('。')[0];
-            if (id == "netease") purpose = "扫码登录后，选择网易云歌单，在游戏内播放";
-            else if (id == "qqofficial") {
-                entry = "在游戏内按 " + hotkey + " 打开 QQ 音乐选歌面板。";
-                purpose = "选中歌曲后，由 QQ 音乐官方播放页播放";
-            }
-            else if (id == "progress") purpose = "按音轨保存播放进度，下次点播时从上次的位置继续";
-            else if (id == "speed") purpose = "将歌曲速度调为 0.5× 至 2×，切歌或重启后沿用设置";
             string conflict = Value(plugin, "Conflict");
             details.Text = entry + Environment.NewLine + purpose + "。" +
                 (string.IsNullOrEmpty(conflict) ? "" : Environment.NewLine + conflict);
@@ -535,7 +528,7 @@ internal sealed class ManagerWindow : Form
         else reason = "";
 
         suite.Enabled = reason.Length == 0;
-        suiteNotice.Text = "整合安装 · " + (suite.Enabled ? "已就绪，可以安装六个平台、F4 入口和播放倍速。" : reason);
+        suiteNotice.Text = "整合安装 · " + (suite.Enabled ? "已就绪，可安装六个平台、F4 入口和游戏内倍速。" : reason);
         suiteNotice.ForeColor = suite.Enabled ? GameColors.Cyan : GameColors.Secondary;
     }
 

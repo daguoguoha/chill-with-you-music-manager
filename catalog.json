@@ -10,7 +10,7 @@
       "Primary": "BepInEx\\plugins\\ChillMusicHub\\ChillMusicHub.dll",
       "Manifest": "ChillMusicHub-install.json",
       "Hotkey": "F4",
-      "Hint": "点击游戏内的音乐平台按钮，或按 F4，在六个平台之间切换。",
+      "Hint": "用游戏内的“音乐平台”按钮切换六个平台。 QQ 音乐在浏览器播放，其余五个平台使用游戏播放器。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillMusicHub\\ChillMusicHub.dll",
@@ -20,7 +20,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "AF699E1C4CC741CBB6EF77DF281F4DBB0B6AD99C6D293D43A813F0E532498820"
+          "Hash": "56B46B097BD7462350E1E828BA6E3C04F85BE5EEEC5E35A5EAC2C64E1ECBBDA4"
         },
         {
           "Path": "BepInEx\\plugins\\ChillMusicHub\\ChillMusicHub.dll",
@@ -40,7 +40,7 @@
       "Primary": "BepInEx\\plugins\\ChillNeteasePlaylist\\ChillNeteasePlaylist.dll",
       "Manifest": "ChillNeteaseNative-install.json",
       "Hotkey": "F8",
-      "Hint": "MP3 使用随包纯托管解码，不依赖系统媒体组件；新接口异常会回退；下载失败有界重试并刷新地址。失败日志包含阶段与状态码。其他格式仍依赖 Windows 媒体组件。F8 打开面板。 扫码错误会显示具体分类，临时连接错误重试一次。 接入底部原生随机播放，切换歌单保留随机模式；MP3 使用随包解码，长音轨使用流式 PCM。 音频下载失败最多尝试三次，每次刷新地址。 歌词设置新增可选翻译，默认关闭；网易云平台译文或导入翻译LRC，原文与译文独立保存。 游戏退出自动清理音频临时缓存，下次启动补清异常残留；保留账号、歌词和本地源音乐。 完整 MP3 缓冲后边下边播，未缓冲进度会等待；其他格式及试听仍完整下载后播放。 网易云全部请求直连，忽略系统和环境代理；包括扫码、歌单、歌词、音频及预载。 歌单可分批读取完整曲目，遇到平台或网络错误时显示原因。",
+      "Hint": "在游戏内播放网易云歌单和每日推荐。 扫码可读取账号歌单、同步“我喜欢”。支持平台歌词和译文，大歌单按原顺序续播。网易云请求直连，音源取决于账号权限。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillNeteasePlaylist\\ChillNeteasePlaylist.dll",
@@ -70,7 +70,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "4642B68442669193D54F2239F7F4FA88A70641C408E11AD70C74E65A8D3240F0"
+          "Hash": "6D1DAD2239DF9843C67D66BF744534578EB1AD52BFE9021739831536367E5E52"
         },
         {
           "Path": "BepInEx\\plugins\\ChillNeteasePlaylist\\ChillNeteasePlaylist.dll",
@@ -118,7 +118,7 @@
       "Primary": "BepInEx\\plugins\\ChillQQOfficial\\ChillQQOfficial.dll",
       "Manifest": "ChillQQOfficial-install.json",
       "Hotkey": "F9",
-      "Hint": "在游戏内按 F9 选择歌曲，打开 QQ 音乐官方播放页。旧 QQ 插件如已占用 F9，请先用原管理器停用。",
+      "Hint": "在游戏内选歌，点选曲目后用浏览器打开 QQ 音乐官方歌曲页。 播放、暂停和进度由网页控制，游戏内倍速与进度保存不适用。旧 QQ 插件占用 F9 时，请先用原管理器停用。v2.0.6 已实测 F4 入口，独立 F9 按键仍待复验。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillQQOfficial\\ChillQQOfficial.dll",
@@ -128,7 +128,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "4CEDE9CEBD1A3E8A06ECA1956865D94F51224DA23082B822EBB09869DBCD15C2"
+          "Hash": "BE92E262E1AAF6733456D1F98B4369F65037F3423DE89EC846FCEBA1E7520D7B"
         },
         {
           "Path": "BepInEx\\plugins\\ChillQQOfficial\\ChillQQOfficial.dll",
@@ -148,7 +148,7 @@
       "Primary": "BepInEx\\plugins\\ChillKuGouPlaylist\\ChillKuGouPlaylist.dll",
       "Manifest": "ChillKuGouNative-install.json",
       "Hotkey": "F10",
-      "Hint": "使用酷狗手机 App 扫码登录，读取歌单。 本候选版新增真实播放记录开关；平台时长入账需实测确认。 底部同步歌词，可独立隐藏并导入 LRC。 本次修正音频格式转换与播放失败跳曲；快速切歌会取消旧请求。 此修正版尚未逐一通过真实账号实机播放验收。 歌单顶部新增「每日推荐」，点击时读取最新推荐；当前播放不会自动切换。 本候选版新增底栏红心（酷狗我喜欢）；验收状态见 HEART_TESTING.md。 接入底部原生随机播放，切换歌单保留随机模式；MP3 使用随包解码，长音轨使用流式 PCM。 音频下载失败最多尝试三次，每次刷新地址。 歌词设置新增可选翻译，默认关闭；网易云平台译文或导入翻译LRC，原文与译文独立保存。 游戏退出自动清理音频临时缓存，下次启动补清异常残留；保留账号、歌词和本地源音乐。",
+      "Hint": "在游戏内播放酷狗歌单和每日推荐。 可扫码或导入歌单分享链接，歌词查询失败时可导入 LRC。私有歌单实测遇到二次验证 20028，账号红心写入及听歌时长入账仍待验收。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillKuGouPlaylist\\ChillKuGouPlaylist.dll",
@@ -170,7 +170,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "D1A948DF197923CF8CEBBDB3E929DAF33A6E0156C7CD3C62518E48CBE4EB8527"
+          "Hash": "9201C8800E30DDF7D0E5168ACB839CDB8CD11988246F41C507CB3BDD65C152F5"
         },
         {
           "Path": "BepInEx\\plugins\\ChillKuGouPlaylist\\ChillKuGouPlaylist.dll",
@@ -206,7 +206,7 @@
       "Primary": "BepInEx\\plugins\\ChillBilibiliPlaylist\\ChillBilibiliPlaylist.dll",
       "Manifest": "ChillBilibiliNative-install.json",
       "Hotkey": "F11",
-      "Hint": "扫码后导入收藏夹；播放视频音频，不显示视频画面。 本候选版新增真实播放记录开关；平台时长入账需实测确认。 底部同步歌词，可独立隐藏并导入 LRC。 本次修正音频格式转换与播放失败跳曲；快速切歌会取消旧请求。 此修正版尚未逐一通过真实账号实机播放验收。 本候选版新增底栏红心（B站点赞）；验收状态见 HEART_TESTING.md。 接入底部原生随机播放，切换歌单保留随机模式；MP3 使用随包解码，长音轨使用流式 PCM。 音频下载失败最多尝试三次，每次刷新地址。 歌词设置新增可选翻译，默认关闭；网易云平台译文或导入翻译LRC，原文与译文独立保存。 游戏退出自动清理音频临时缓存，下次启动补清异常残留；保留账号、歌词和本地源音乐。",
+      "Hint": "导入收藏夹或 BV 号，在游戏内只播放视频音轨。 红心给整个视频点赞，各分 P 共用状态。支持导入 LRC。真实账号点赞与取消已验证，私有内容播放及平台时长入账仍待验收。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillBilibiliPlaylist\\ChillBilibiliPlaylist.dll",
@@ -232,7 +232,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "9B8D0C857ABE2F9F3C41E6BA78817A11B43EE6B0228808D3B42A327EB9F7AEB8"
+          "Hash": "672DE62A39F6F95AA444397184F5105603B87568043ED7816C64DA2C30009371"
         },
         {
           "Path": "BepInEx\\plugins\\ChillBilibiliPlaylist\\ChillBilibiliPlaylist.dll",
@@ -272,7 +272,7 @@
       "Primary": "BepInEx\\plugins\\ChillXimalayaPlaylist\\ChillXimalayaPlaylist.dll",
       "Manifest": "ChillXimalayaNative-install.json",
       "Hotkey": "F7",
-      "Hint": "导入专辑、播客和声音；登录后读取订阅及喜欢的声音。 本候选版新增真实播放记录开关；平台时长入账需实测确认。 底部同步歌词，可独立隐藏并导入 LRC。 本次修正音频格式转换与播放失败跳曲；快速切歌会取消旧请求。 此修正版尚未逐一通过真实账号实机播放验收。 本候选版新增底栏红心（喜欢的声音）；验收状态见 HEART_TESTING.md。 接入底部原生随机播放，切换歌单保留随机模式；MP3 使用随包解码，长音轨使用流式 PCM。 音频下载失败最多尝试三次，每次刷新地址。 歌词设置新增可选翻译，默认关闭；网易云平台译文或导入翻译LRC，原文与译文独立保存。 游戏退出自动清理音频临时缓存，下次启动补清异常残留；保留账号、歌词和本地源音乐。",
+      "Hint": "在游戏内播放喜马拉雅专辑和声音。 登录后可读取订阅和喜欢列表，歌词可导入 LRC。红心对应“喜欢的声音”，实测读取成功、写入遇到 500 请求拦截。平台时长入账仍待验收。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillXimalayaPlaylist\\ChillXimalayaPlaylist.dll",
@@ -294,7 +294,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "0278713BC4DB439FB282F2D7CD34DA0D1E538DFC7E57B03ABF6637D8B5618B6C"
+          "Hash": "3B780121BE6C6123BBB756F68E3BE28F861ADD7A3C4E31C50FC08F7FA470DE9C"
         },
         {
           "Path": "BepInEx\\plugins\\ChillXimalayaPlaylist\\ChillXimalayaPlaylist.dll",
@@ -330,7 +330,7 @@
       "Primary": "BepInEx\\plugins\\ChillSaltPlayerPlaylist\\ChillSaltPlayerPlaylist.dll",
       "Manifest": "ChillSaltPlayerNative-install.json",
       "Hotkey": "F6",
-      "Hint": "导入本地歌曲、音乐文件夹或椒盐导出的路径歌单，无需登录。 底部同步歌词，可独立隐藏并导入 LRC。 本次修正音频格式转换与播放失败跳曲；快速切歌会取消旧请求。 此修正版尚未逐一通过真实账号实机播放验收。 本候选版新增底栏红心（本地我喜欢）；验收状态见 HEART_TESTING.md。 接入底部原生随机播放，切换歌单保留随机模式；MP3 使用随包解码，长音轨使用流式 PCM。 歌词设置新增可选翻译，默认关闭；网易云平台译文或导入翻译LRC，原文与译文独立保存。 游戏退出自动清理音频临时缓存，下次启动补清异常残留；保留账号、歌词和本地源音乐。",
+      "Hint": "导入本地歌曲、文件夹或椒盐路径歌单，无需登录。 可读取同名 LRC，红心只保存在本机。移动音频后需重新导入。本地收藏已通过离线检查，游戏内播放控件仍待逐项实测。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillSaltPlayerPlaylist\\ChillSaltPlayerPlaylist.dll",
@@ -356,7 +356,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "B19D0E058DF6C6F34DABE980335983A4B04BA7490268E8C852DC14AA6D9CFC20"
+          "Hash": "AA859102437AF03A948B2876942900548935D97E3FA45793C2E841602EB51495"
         },
         {
           "Path": "BepInEx\\plugins\\ChillSaltPlayerPlaylist\\ChillSaltPlayerFilePicker.exe",
@@ -396,7 +396,7 @@
       "Primary": "BepInEx\\plugins\\ChillAudioProgress\\ChillAudioProgress.dll",
       "Manifest": "ChillAudioProgressNative-install.json",
       "Hotkey": "自动",
-      "Hint": "按音轨保存六个平台的进度，每 5 秒和暂停、切歌、退出时写入。再次点播相同音频时续播；不自动登录或开始播放。",
+      "Hint": "按曲保存五个游戏内平台的进度，QQ 音乐进度由网页管理。 单独安装后自动运行，每 5 秒及暂停、切歌、正常退出时保存，再次点播同一音轨时续播，不主动开播。实际游戏退出、重启后的恢复仍待验收。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillAudioProgress\\ChillAudioProgress.dll",
@@ -406,7 +406,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "76A346F3D45683FEA6C460EC508705B28ED75B6A5A47CB98FF35C665EAA4F4DB"
+          "Hash": "A2110C3E9746042CC4F66549C2F58453C67ECEFB3CB8D0C61906304B8C7BBB40"
         },
         {
           "Path": "BepInEx\\plugins\\ChillAudioProgress\\ChillAudioProgress.dll",
@@ -426,7 +426,7 @@
       "Primary": "BepInEx\\plugins\\ChillPlaybackSpeed\\ChillPlaybackSpeed.dll",
       "Manifest": "ChillPlaybackSpeedNative-install.json",
       "Hotkey": "F5",
-      "Hint": "六平台通用，F5 设置 0.5×～2×，切歌和重启保留。仅调整歌曲，不改变游戏速度或角色声音；倍速会改变音调。",
+      "Hint": "五个游戏内平台可调至 0.5×～2×，QQ 音乐由网页控制。 倍速会改变音调，切歌和重启保留设置。",
       "Targets": [
         {
           "Path": "BepInEx\\plugins\\ChillPlaybackSpeed\\ChillPlaybackSpeed.dll",
@@ -436,7 +436,7 @@
       "Files": [
         {
           "Path": "Install.ps1",
-          "Hash": "9DAF7ECD7A736BCB2E287DB920C8F49E78664B1FA5BFE265DE575EAF5156C453"
+          "Hash": "E12BEB5A4F4C0A0D2BBC482CE799FA51B819400544C19CB80B8051C766E9C240"
         },
         {
           "Path": "BepInEx\\plugins\\ChillPlaybackSpeed\\ChillPlaybackSpeed.dll",

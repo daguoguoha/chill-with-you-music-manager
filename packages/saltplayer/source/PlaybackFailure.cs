@@ -21,7 +21,7 @@ namespace ChillSaltPlayerPlaylist
             Match code = Regex.Match(value, @"(?:code|status)\s*[:=]?\s*(\d{3})\b");
             string number = code.Success ? code.Groups[1].Value : "";
             if (number == "301" || number == "401" || number == "403")
-                return new PlaybackFailure("取地址", "AUTH_" + number, "本地音频拒绝访问，请检查登录状态和歌曲权限。", false);
+                return new PlaybackFailure("取地址", "AUTH_" + number, "无法读取本地音频，请检查文件路径和读取权限。", false);
             if (value.Contains("parse") || value.Contains("json"))
                 return new PlaybackFailure("取地址", "RESPONSE", "本地音频返回的歌曲响应无效，请稍后重试。", true);
             return new PlaybackFailure("取地址", number.Length == 0 ? "NETWORK" : "API_" + number,
