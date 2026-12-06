@@ -40,7 +40,7 @@ namespace ChillSaltPlayerPlaylist {
                     nativeHeartIcon=label.GetComponent<NativeHeartGraphic>();nativeHeartIcon.raycastTarget=false;
                     nativeHeartButton.targetGraphic=nativeHeartIcon;
                     nativeHeartButton.onClick.AddListener(NativeFavoriteClick);
-                    Logger.LogInfo("底部原生播放栏账号红心已创建。");
+                    Logger.LogInfo("底部播放栏的本地收藏按钮已创建。");
                 }
                 var service=NativeService;Song song=null;
                 bool applicable=service!=null && service.PlayingMusic!=null && IsCloud(service.PlayingMusic) && nativeSongs.TryGetValue(service.PlayingMusic.UUID,out song);

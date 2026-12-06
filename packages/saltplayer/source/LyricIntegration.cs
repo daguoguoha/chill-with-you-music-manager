@@ -45,7 +45,7 @@ namespace ChillSaltPlayerPlaylist
             lyricsSize = Config.Bind("Lyrics", "FontSize", 22, new ConfigDescription("歌词基准字号，随分辨率缩放。", new AcceptableValueRange<int>(14, 34)));
             lyricsColor = Config.Bind("Lyrics", "ColorHex", "#F0EBFA", "歌词颜色，使用 #RRGGBB 格式，可在歌词设置中选择预设或输入自定义颜色。");
             lyricsDirectory = Path.Combine(Paths.ConfigPath, "ChillLyrics", LyricProvider);
-            Logger.LogInfo("底部同步歌词已接入；歌词显示与播放记录开关分别控制。");
+            Logger.LogInfo("底部同步歌词已接入，可按 V 显示或隐藏。");
         }
         void LyricsTickSafe()
         {

@@ -66,7 +66,7 @@ function Get-Dependency($Dependency, [string]$Cache) {
     $bundled = Get-SafeChild (Join-Path $script:InstallRoot 'offline-dependencies') $Dependency.Name
     if (Test-Path -LiteralPath $bundled -PathType Leaf) {
         if ((Get-FileHash -LiteralPath $bundled -Algorithm SHA256).Hash -ne $Dependency.SHA256) {
-            throw ('内置依赖校验不通过：' + $Dependency.Name + '。请重新下载并完整解压 喜马拉雅 v1.3.4 一键安装包。')
+            throw ('内置依赖校验不通过：' + $Dependency.Name + '。请重新下载并完整解压 ChillMusicManager 整合包。')
         }
         Write-InstallLog ('使用已校验的内置依赖 ' + $Dependency.Name) | Out-Host
         return $bundled
@@ -76,7 +76,7 @@ function Get-Dependency($Dependency, [string]$Cache) {
         Write-InstallLog ('使用已校验的本地缓存 ' + $Dependency.Name) | Out-Host
         return $target
     }
-    throw ('缺少离线依赖：' + $Dependency.Name + '。请完整解压 Release 中的 ChillMusicManager-1.5.1.zip；不要单独复制安装器。下载：https://github.com/daguoguoha/chill-with-you-music-manager/releases/tag/v1.5.1-rc.1')
+    throw ('缺少离线依赖：' + $Dependency.Name + '。请完整解压正式版的 ChillMusicManager 整合包。下载：https://github.com/daguoguoha/chill-with-you-music-manager/releases/latest')
 }
 function Expand-SafeZip([string]$Archive, [string]$Destination) {
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
@@ -166,7 +166,7 @@ function Invoke-Installation([string]$Path) {
         if (Test-Path -LiteralPath $manifest) { $history += (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).History }
         $history += [pscustomobject]@{Version='1.3.4'; Date=(Get-Date -Format o); Files=@($plan | Select-Object Path,Hash,Added,BackupPath)}
         [pscustomobject]@{Version='1.3.4'; GameDirectory=$root; History=$history} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifest -Encoding UTF8
-        Write-InstallLog '安装成功。请从 Steam 启动游戏，首次按 F7 扫码登录。'
+        Write-InstallLog '安装成功。从 Steam 启动游戏，按 F7 导入专辑或声音，扫码后可读取订阅。'
         Write-InstallLog '打开原生播放列表，在上方下拉菜单选择“喜马拉雅 · 歌单名”。'
     } catch {
         $originalError = $_

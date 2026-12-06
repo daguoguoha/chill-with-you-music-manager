@@ -30,7 +30,7 @@ namespace ChillSaltPlayerPlaylist
 
         void SetupPlaybackSession()
         {
-            restorePlayback = Config.Bind("Resume", "RestoreLastSession", true, "启动时恢复上次使用平台的歌单、曲目、进度与播放/暂停状态；需要原有登录、网络和音源权限。");
+            restorePlayback = Config.Bind("Resume", "RestoreLastSession", true, "启动时恢复上次使用平台的歌单、曲目、进度与播放/暂停状态；需要本地音频文件仍可读取。");
             sessionPath = Path.Combine(Paths.ConfigPath, "ChillPlaybackSession", "last.json");
             sessionReading = Task.Factory.StartNew(delegate { try { return PlaybackSessionStore.Read(sessionPath); } catch (Exception) { return null; } });
             harmony.Patch(AccessTools.PropertySetter(typeof(MusicService), "PlayingMusic"), prefix: new HarmonyMethod(typeof(Plugin), "SessionBeforeTrack"), postfix: new HarmonyMethod(typeof(Plugin), "SessionAfterTrack"));

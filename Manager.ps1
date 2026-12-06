@@ -143,7 +143,7 @@ function Get-Diagnostics([string]$Root) {
             if ((Test-Path -LiteralPath $core) -and -not $state) { $blockers.Add('共享加载器缺少 '+$entry.Path+'，请先修复框架。') }
         }
         $messages.Add('账号、歌单和存档不参与备份或导出。')
-        $messages.Add('这是文件级检查，不代表已验证游戏内登录和播放。')
+        $messages.Add('检查结果仅反映本机文件状态。各平台的实测范围见 TESTING.md。')
     } catch { $blockers.Add($_.Exception.Message) }
     return [pscustomobject]@{Messages=@($messages.ToArray()); Blockers=@($blockers.ToArray()); LegacyQqActive=$legacyQqActive}
 }
@@ -285,7 +285,7 @@ function Install-Suite([string]$Root) {
         if ($rollbackErrors.Count) {throw ($reason+'。部分模块需要检查：'+($rollbackErrors -join '；'))}
         throw ($reason+'。整合安装已停止，之前由本次操作完成的模块已还原。')
     }
-    return '六个平台、音乐平台入口和倍速已就绪。进入房间后点击「音乐平台」或按 F4。'
+    return '六个平台已就绪。进入房间后按 F4 选平台，按 F5 调整五个游戏内平台的倍速。QQ 音乐在浏览器播放，音频进度保存可单独安装。'
 }
 function Invoke-PackageChange([string]$Root,$Package,[string]$Action) {
     $Id=$Package.Id
@@ -304,8 +304,7 @@ function Invoke-PackageChange([string]$Root,$Package,[string]$Action) {
             if($LASTEXITCODE -ne 0) {throw ('安装未完成：'+($installOutput -join [Environment]::NewLine))}
             foreach($target in $package.Targets) {if((File-State $root $target.Path) -ne $target.Hash) {throw ('安装结果校验失败：'+$target.Path)}}
             if(Test-Path -LiteralPath $inactive) {Move-Item -LiteralPath $inactive -Destination (Safe-Path $journalFolder 'previous-disabled.dll')}
-            if($Id -eq 'progress') {$message='音频进度保存已安装。进入游戏后自动记录；再次点播同一音频时续播，仍需实际验证游戏内效果。'}
-            else {$message=$package.Name+' 已安装 / 修复至随包版本 '+$package.Version+'。进游戏后按 '+$package.Hotkey+'；登录和播放请自行在游戏中验证。'}
+            $message=$package.Name+' 已安装 / 修复至随包版本 '+$package.Version+'（'+$package.Hotkey+'）。'+$package.Hint
         } elseif($Action -eq 'Disable') {
             if(Test-Path -LiteralPath $inactive) {Move-Item -LiteralPath $inactive -Destination (Safe-Path $journalFolder 'previous-disabled.dll')}
             Move-Item -LiteralPath $active -Destination $inactive

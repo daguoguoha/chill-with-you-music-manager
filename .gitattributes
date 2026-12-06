@@ -1,0 +1,16 @@
+# Preserve the bytes covered by the package SHA-256 records on Windows checkouts.
+/.gitattributes -text
+/Manager.ps1 -text
+/OTHER_HEARTS.md -text
+/README.md -text
+/STREAMING_AND_CACHE.md -text
+/source/ManagerWindow.cs -text
+/packages/*/Install.ps1 -text
+/packages/*/README.md -text
+/packages/*/SHA256SUMS.txt -text
+/packages/progress/source/Plugin.cs -text
+/packages/speed/source/Plugin.cs -text
+/packages/saltplayer/source/LyricIntegration.cs -text
+/packages/saltplayer/source/NativeFavoriteButton.cs -text
+/packages/saltplayer/source/PlaybackFailure.cs -text
+/packages/saltplayer/source/PlaybackSessionIntegration.cs -text
