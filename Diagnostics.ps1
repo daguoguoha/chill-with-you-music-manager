@@ -38,9 +38,29 @@ function Export-ErrorReport([string]$Root,[string]$Destination) {
             } finally {$stream.Dispose()}
             $lines=@($tail -split '\r?\n');if($start -gt 0 -and $lines.Count -gt 1){$lines=$lines[1..($lines.Count-1)]}
             if($lines.Count -gt 5000){$lines=$lines[($lines.Count-5000)..($lines.Count-1)];$truncated=$true}
+            $qqCategories=@{
+                QQ_AUTH='auth'; QQ_UNAVAILABLE='unavailable'; QQ_INPUT='input'; QQ_NETWORK='network'
+                QQ_PAGE_REPEAT='pagination'; QQ_PAGE_CHANGED='pagination'; QQ_PAGE_INCOMPLETE='pagination'; QQ_PAGE_LIMIT='pagination'
+                QQ_RESPONSE='response'; QQ_OTHER='other'
+            }
             foreach($line in $lines) {
                 if($line -notmatch '^\[(Warning|Error|Fatal)\s*:\s*([^\]]+)\]'){continue}
                 $level=$Matches[1];$logger=$Matches[2];$provider='runtime'
+                if($events.Count -ge 200){$events.RemoveAt(0);$truncated=$true}
+                if($logger.Trim() -ceq 'QQ 音乐选歌') {
+                    # Only decode complete records from this logger. Free text cannot supply report fields.
+                    $message=$line.Substring($Matches[0].Length).Trim()
+                    $code='';$stage='';$http=$null;$category='other'
+                    if($message -cmatch '\Astage=歌单 code=(QQ_HTTP_([3-5][0-9]{2}))\z') {
+                        $code=$Matches[1];$http=[int]$Matches[2]
+                        $category=if($http -in @(401,403)){'auth'}elseif($http -eq 429){'rate-limit'}else{'network'}
+                    } elseif($message -cmatch '\Astage=歌单 code=(QQ_[A-Z_]+)\z' -and $qqCategories.ContainsKey($Matches[1])) {
+                        $code=$Matches[1];$category=$qqCategories[$code]
+                    }
+                    if($code){$stage='歌单'}
+                    $events.Add([pscustomobject]@{Level=$level;Provider='qqofficial';Category=$category;Exception='';Stage=$stage;Code=$code;HResult='';CodeHResult='';HttpStatus=$http;Attempt=$null})
+                    continue
+                }
                 foreach($known in @(@('netease','网易云|Netease'),@('kugou','酷狗|Kugou'),@('bilibili','哔哩|Bilibili'),@('ximalaya','喜马拉雅|Ximalaya'),@('saltplayer','椒盐|SaltPlayer'))) {
                     if($logger -match $known[1]){$provider=$known[0];break}
                 }
@@ -68,12 +88,11 @@ function Export-ErrorReport([string]$Root,[string]$Destination) {
                 $hresult='';if($line -match '\bhresult=(0x[0-9A-Fa-f]{8})(?:\s|$)'){$hresult=$Matches[1]}
                 $attempt=$null;if($line -match '\battempt=([1-3])/3(?:\s|$)'){$attempt=[int]$Matches[1]}
                 $events.Add([pscustomobject]@{Level=$level;Provider=$provider;Category=$category;Exception=$exception;Stage=$stage;Code=$code;HResult=$hresult;CodeHResult=$codeHResult;HttpStatus=$http;Attempt=$attempt})
-                if($events.Count -gt 200){$events.RemoveAt(0);$truncated=$true}
             }
             $logState='read'
         } catch {$logState='unavailable'}
     }
-    $report=[ordered]@{Schema=1;DiagnosticsRevision=2;CreatedUtc=[DateTime]::UtcNow.ToString('o');ManagerVersion=$script:Catalog.ManagerVersion;Environment=[ordered]@{WindowsVersion=[Environment]::OSVersion.Version.ToString();OS64Bit=[Environment]::Is64BitOperatingSystem;Process64Bit=[Environment]::Is64BitProcess;CLR=[Environment]::Version.ToString();MediaFoundationPresent=(Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\mfplat.dll'));ProxyEnvironmentConfigured=[bool]($env:HTTP_PROXY -or $env:HTTPS_PROXY -or $env:ALL_PROXY)};Plugins=$plugins;LogState=$logState;LogTruncated=$truncated;Events=$events.ToArray()}
+    $report=[ordered]@{Schema=1;DiagnosticsRevision=3;CreatedUtc=[DateTime]::UtcNow.ToString('o');ManagerVersion=$script:Catalog.ManagerVersion;Environment=[ordered]@{WindowsVersion=[Environment]::OSVersion.Version.ToString();OS64Bit=[Environment]::Is64BitOperatingSystem;Process64Bit=[Environment]::Is64BitProcess;CLR=[Environment]::Version.ToString();MediaFoundationPresent=(Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\mfplat.dll'));ProxyEnvironmentConfigured=[bool]($env:HTTP_PROXY -or $env:HTTPS_PROXY -or $env:ALL_PROXY)};Plugins=$plugins;LogState=$logState;LogTruncated=$truncated;Events=$events.ToArray()}
     Add-Type -AssemblyName System.IO.Compression
     $file=$null;$archive=$null;$created=$false
     try {

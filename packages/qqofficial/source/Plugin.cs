@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Logging;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -45,7 +46,7 @@ namespace ChillQQMusicPlaylist
             host.hideFlags = HideFlags.HideAndDontSave;
             DontDestroyOnLoad(host);
             panel = host.AddComponent<QqPanel>();
-            panel.Initialize(lastPlaylist);
+            panel.Initialize(lastPlaylist, Logger);
         }
 
         void OnDestroy()
@@ -60,6 +61,7 @@ namespace ChillQQMusicPlaylist
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
 
         ConfigEntry<string> lastPlaylist;
+        ManualLogSource logger;
         OfficialPlaylist playlist;
         readonly List<OfficialTrack> matches = new List<OfficialTrack>();
         CancellationTokenSource cancellation;
@@ -68,8 +70,9 @@ namespace ChillQQMusicPlaylist
         bool visible, f9Down, showKey;
         internal Action<string> OpenPage = Application.OpenURL;
 
-        internal void Initialize(ConfigEntry<string> saved)
+        internal void Initialize(ConfigEntry<string> saved, ManualLogSource log)
         {
+            logger = log;
             lastPlaylist = saved;
             input = saved.Value;
         }
@@ -87,8 +90,10 @@ namespace ChillQQMusicPlaylist
             cancellation = null;
             if (finished.IsFaulted)
             {
-                Exception cause = finished.Exception.GetBaseException();
-                status = cancelled ? "已取消加载。" : cause.Message;
+                Exception cause = finished.Exception.InnerException;
+                string record = cancelled ? null : PlaylistDiagnostics.LogLine(cause);
+                if (record != null) logger.LogWarning(record);
+                status = record == null ? "已取消加载。" : cause.GetBaseException().Message;
                 return;
             }
             if (cancelled || finished.IsCanceled) { status = "已取消加载。"; return; }

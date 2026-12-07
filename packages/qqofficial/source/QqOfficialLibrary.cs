@@ -48,7 +48,7 @@ namespace ChillQQMusicPlaylist
                 Match match = PlaylistPath.Match(uri.AbsolutePath);
                 if (match.Success && long.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0) return id;
             }
-            throw new ArgumentException("请输入 QQ 音乐歌单数字 ID，或官网的完整歌单链接。");
+            throw PlaylistDiagnostics.Mark(new ArgumentException("请输入 QQ 音乐歌单数字 ID，或官网的完整歌单链接。"), PlaylistFailure.QQ_INPUT);
         }
 
         static bool OfficialPage(Uri uri)
@@ -62,7 +62,7 @@ namespace ChillQQMusicPlaylist
             var id = PlaylistId(input);
             key = (key ?? "").Trim();
             if (!Regex.IsMatch(key, @"\Aqmk-[A-Za-z0-9_-]{1,512}\z", RegexOptions.CultureInvariant))
-                throw new ArgumentException("请在 QQ 音乐官方授权页创建个人密钥，在本机输入。");
+                throw PlaylistDiagnostics.Mark(new ArgumentException("请在 QQ 音乐官方授权页创建个人密钥，在本机输入。"), PlaylistFailure.QQ_AUTH);
             return ReadPages(id, delegate(int page) { return Request(id, page, key, cancellation); }, cancellation);
         }
 
@@ -78,8 +78,12 @@ namespace ChillQQMusicPlaylist
                 int error = response.Value<int?>("ret") ?? 0;
                 int detail = response.Value<int?>("sub_ret") ?? 0;
                 if (error != 0 || detail != 0)
-                    throw new InvalidOperationException(error == 11534343 ? "QQ 音乐授权无效，请在官方页面核对或重新创建个人密钥。" :
-                        string.Format(CultureInfo.InvariantCulture, "QQ 音乐拒绝了歌单请求（{0}/{1}）。", error, detail));
+                {
+                    if (error == 11534343)
+                        throw PlaylistDiagnostics.Mark(new InvalidOperationException("QQ 音乐授权无效，请在官方页面核对或重新创建个人密钥。"), PlaylistFailure.QQ_AUTH);
+                    throw PlaylistDiagnostics.Mark(new InvalidOperationException(
+                        string.Format(CultureInfo.InvariantCulture, "QQ 音乐拒绝了歌单请求（{0}/{1}）。", error, detail)), PlaylistFailure.QQ_UNAVAILABLE);
+                }
                 if (response.Value<long?>("dissId") != id) throw new InvalidDataException("QQ 音乐没有返回请求的歌单。");
                 if (page == 0) title = response.Value<string>("dissName") ?? "";
                 var tracks = response["trackList"] as JArray;
@@ -100,13 +104,13 @@ namespace ChillQQMusicPlaylist
                 }
                 if (!more)
                 {
-                    if (rows.Count == 0 && total > 0) throw new InvalidDataException("QQ 音乐报告歌单中有歌曲，但没有返回可显示的曲目。");
+                    if (rows.Count == 0 && total > 0) throw PlaylistDiagnostics.Mark(new InvalidDataException("QQ 音乐报告歌单中有歌曲，但没有返回可显示的曲目。"), PlaylistFailure.QQ_PAGE_INCOMPLETE);
                     return new OfficialPlaylist(id, title, rows);
                 }
-                if (prior == rows.Count) throw new InvalidDataException("QQ 音乐重复返回了同一页歌单，请稍后重试。");
+                if (prior == rows.Count) throw PlaylistDiagnostics.Mark(new InvalidDataException("QQ 音乐重复返回了同一页歌单，请稍后重试。"), PlaylistFailure.QQ_PAGE_REPEAT);
                 if (cancellation.WaitHandle.WaitOne(300)) cancellation.ThrowIfCancellationRequested();
             }
-            throw new InvalidDataException("QQ 音乐歌单分页超过上限，请稍后重试或选择较小的歌单。");
+            throw PlaylistDiagnostics.Mark(new InvalidDataException("QQ 音乐歌单分页超过上限，请稍后重试或选择较小的歌单。"), PlaylistFailure.QQ_PAGE_LIMIT);
         }
 
         static JObject Request(long id, int page, string key, CancellationToken cancellation)
@@ -152,8 +156,8 @@ namespace ChillQQMusicPlaylist
                 using (var response = ex.Response as HttpWebResponse)
                 {
                     if (response == null) throw new IOException("暂时无法连接 QQ 音乐，请检查网络连接。");
-                    if ((int)response.StatusCode == 429) throw new IOException("QQ 音乐请求过于频繁，请稍后重试。");
-                    throw new IOException("QQ 音乐连接失败（HTTP " + (int)response.StatusCode + "）。");
+                    if ((int)response.StatusCode == 429) throw PlaylistDiagnostics.HttpError(response.StatusCode, "QQ 音乐请求过于频繁，请稍后重试。");
+                    throw PlaylistDiagnostics.HttpError(response.StatusCode, "QQ 音乐连接失败（HTTP " + (int)response.StatusCode + "）。");
                 }
             }
         }
