@@ -14,3 +14,10 @@
 /packages/saltplayer/source/NativeFavoriteButton.cs -text
 /packages/saltplayer/source/PlaybackFailure.cs -text
 /packages/saltplayer/source/PlaybackSessionIntegration.cs -text
+/Diagnostics.ps1 text eol=lf
+/ERROR_REPORT.md text eol=lf
+/packages/qqofficial/source/*.cs text eol=lf
+/tests/DiagnosticsTests.ps1 text eol=lf
+/tests/qqofficial/*LibraryTests.cs text eol=lf
+/tests/qqofficial/PlaylistTransportTests.cs text eol=lf
+/tests/qqofficial/RunOfficialLibrary.ps1 text eol=lf

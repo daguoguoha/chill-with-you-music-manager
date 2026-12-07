@@ -10,7 +10,19 @@ $shell=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Assert($Condition,[string]$Message){if(-not $Condition){throw $Message}}
 function Export([string]$Name){$text=& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $Package 'Manager.ps1') -Action Export -GameDirectory $game -OutputPath (Join-Path $reports $Name);$text | ConvertFrom-Json}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-function ReadReport([string]$Name){$zip=[IO.Compression.ZipFile]::OpenRead((Join-Path $reports $Name));try{$entry=$zip.GetEntry('report.json');$reader=New-Object IO.StreamReader($entry.Open());try{$reader.ReadToEnd()}finally{$reader.Dispose()}}finally{$zip.Dispose()}}
+function ReadReport([string]$Name,[string[]]$PrivateValues) {
+    $zip=[IO.Compression.ZipFile]::OpenRead((Join-Path $reports $Name))
+    try {
+        Assert ($zip.Entries.Count -eq 2 -and $zip.GetEntry('report.json') -and $zip.GetEntry('说明.txt')) '错误报告 ZIP 条目发生变化'
+        foreach($entry in $zip.Entries) {
+            $reader=New-Object IO.StreamReader($entry.Open())
+            try {$body=$reader.ReadToEnd()} finally {$reader.Dispose()}
+            foreach($value in $PrivateValues){Assert (-not $body.Contains($value)) '错误报告 ZIP 泄漏隐私字段'}
+            if($entry.FullName -ceq 'report.json'){$json=$body}
+        }
+        return $json
+    } finally {$zip.Dispose()}
+}
 try {
     $catalog=Get-Content (Join-Path $Package 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $r=Export 'missing.zip';Assert $r.Ok $r.Message
@@ -67,7 +79,7 @@ try {
     $r=Export 'playback.zip';Assert $r.Ok $r.Message
     $text=ReadReport 'playback.zip';$data=$text | ConvertFrom-Json
     $expected=$fixtures.Count*5
-    Assert ($data.DiagnosticsRevision -eq 2 -and $data.Events.Count -eq ($expected+4)) '下载诊断修订或事件数量错误'
+    Assert ($data.Schema -eq 1 -and $data.DiagnosticsRevision -eq 3 -and $data.Events.Count -eq ($expected+4)) '下载诊断修订或事件数量错误'
     Assert (-not $text.Contains('PRIVATE_SENTINEL') -and -not $text.Contains($secret)) '下载错误码泄漏未允许文本'
     $i=0
     foreach($provider in @('netease','kugou','bilibili','ximalaya','saltplayer')) {
@@ -85,11 +97,55 @@ try {
     $r=Export 'playlist.zip';Assert $r.Ok $r.Message
     $text=ReadReport 'playlist.zip';$data=$text | ConvertFrom-Json
     Assert ($data.Events.Count -eq 1 -and $data.Events[0].Provider -eq 'netease' -and $data.Events[0].Stage -eq '歌单' -and $data.Events[0].Code -eq 'API_502' -and -not $text.Contains($secret)) '歌单错误分类或隐私过滤失败'
+    $qqCases=@(
+        @('QQ_AUTH','auth',$null), @('QQ_HTTP_401','auth',401), @('QQ_HTTP_403','auth',403),
+        @('QQ_HTTP_429','rate-limit',429), @('QQ_NETWORK','network',$null), @('QQ_HTTP_503','network',503),
+        @('QQ_PAGE_REPEAT','pagination',$null), @('QQ_PAGE_CHANGED','pagination',$null),
+        @('QQ_PAGE_INCOMPLETE','pagination',$null), @('QQ_PAGE_LIMIT','pagination',$null),
+        @('QQ_RESPONSE','response',$null), @('QQ_UNAVAILABLE','unavailable',$null),
+        @('QQ_INPUT','input',$null), @('QQ_OTHER','other',$null)
+    )
+    $header='[Warning:  QQ 音乐选歌] '
+    $lines=@(foreach($case in $qqCases){$header+'stage=歌单 code='+$case[0]})
+    $private=@('qmk-DIAG-PRIVATE','diag_cookie_value','https://y.qq.com/n/ryqq/playlist/987654321','987654321','diag_account')
+    $bad=@(
+        'stage=歌单 code=QQ_HTTP_429_PRIVATE',
+        'stage=歌单 code=QQ_HTTP_401?uin=987654321',
+        'stage=歌单 code=QQ_UNKNOWN',
+        'stage=歌单 code=QQ_HTTP_１２３',
+        ('stage=歌单 code=QQ_AUTH Cookie='+$private[1]+' Authorization: Bearer '+$private[0]),
+        ('link='+$private[2]+' account='+$private[4]+' HTTP 429 IOException hresult=0x87654321 attempt=2/3')
+    )
+    $lines+=@(foreach($message in $bad){$header+$message})
+    $lines+='[Info: QQ 音乐选歌] stage=歌单 code=QQ_AUTH'
+    $lines+='[Warning: Other QQ 音乐选歌] stage=歌单 code=QQ_HTTP_429'
+    [IO.File]::WriteAllText($log,($lines -join "`n"))
+    $r=Export 'qq.zip';Assert $r.Ok $r.Message
+    $text=ReadReport 'qq.zip' $private;$data=$text | ConvertFrom-Json
+    Assert ($data.LogState -eq 'read' -and $data.Events.Count -eq ($qqCases.Count+$bad.Count+1)) 'QQ 事件数量错误'
+    $i=0
+    foreach($case in $qqCases) {
+        $e=$data.Events[$i++]
+        Assert ($e.Level -ceq 'Warning' -and $e.Provider -ceq 'qqofficial' -and $e.Stage -ceq '歌单' -and
+            $e.Code -ceq $case[0] -and $e.Category -ceq $case[1] -and $e.HttpStatus -eq $case[2]) ('QQ 诊断分类错误 '+$case[0])
+    }
+    foreach($message in $bad) {
+        $e=$data.Events[$i++]
+        Assert ($e.Provider -ceq 'qqofficial' -and $e.Category -ceq 'other' -and $e.Code -ceq '' -and
+            $e.Stage -ceq '' -and $null -eq $e.HttpStatus) 'QQ 非结构化文本应丢弃'
+    }
+    foreach($e in $data.Events[0..($i-1)]) {
+        Assert (($e.PSObject.Properties.Name -join ',') -ceq 'Level,Provider,Category,Exception,Stage,Code,HResult,CodeHResult,HttpStatus,Attempt') 'QQ 事件字段不兼容'
+        Assert ($e.Exception -ceq '' -and $e.HResult -ceq '' -and $e.CodeHResult -ceq '' -and $null -eq $e.Attempt) 'QQ 文本注入了事件字段'
+    }
+    Assert ($data.Events[$i].Provider -ceq 'runtime' -and $data.Events[$i].Code -ceq '') '相似日志源不应识别为 QQ'
     $content=(1..5100 | ForEach-Object {'[Error: Netease] 网络失败 HTTP 502'}) -join "`n"
+    $content+=[Environment]::NewLine+$header+'stage=歌单 code=QQ_NETWORK'
     [IO.File]::WriteAllText($log,$content)
     $r=Export 'bounded.zip';Assert $r.Ok $r.Message
     $data=(ReadReport 'bounded.zip') | ConvertFrom-Json
-    Assert ($data.LogTruncated -and $data.Events.Count -eq 200) '日志边界错误'
+    Assert ($data.LogTruncated -and $data.Events.Count -eq 200 -and
+        $data.Events[198].Provider -eq 'netease' -and $data.Events[199].Code -ceq 'QQ_NETWORK') '混合平台日志边界错误'
     $primary=Join-Path $game $catalog.Plugins[0].Primary
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $primary));[IO.File]::WriteAllText(($primary+'.disabled'),'corrupt fixture')
     $r=Export 'integrity.zip';Assert $r.Ok $r.Message
@@ -101,5 +157,5 @@ try {
     $ui=Get-Content ($image+'.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert ($ui.ExportEnabled -and $ui.ExportVisible) '导出按钮不可用或被截断'
     Copy-Item -LiteralPath $image -Destination (Join-Path (Split-Path -Parent $Package) 'diagnostics-preview.png')
-    Write-Output ('PASS report missing log, shared read, privacy, '+$expected+' playback diagnostics across five providers, unknown code rejection, no mutation/overwrite, bounds, integrity and UI')
+    Write-Output ('PASS report missing log, shared read, privacy, '+$expected+' playback diagnostics across five providers, QQ playlist diagnostics and privacy, unknown code rejection, no mutation/overwrite, bounds, integrity and UI')
 } finally {if([IO.Path]::GetFullPath($sandbox).StartsWith([IO.Path]::GetTempPath(),[StringComparison]::OrdinalIgnoreCase)){Remove-Item -LiteralPath $sandbox -Recurse -Force}}

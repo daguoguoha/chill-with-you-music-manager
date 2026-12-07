@@ -58,7 +58,7 @@ namespace ChillQQMusicPlaylist
                     uri = destination;
                 }
             }
-            throw new ArgumentException("请复制 QQ 音乐官网的完整歌单链接，或输入歌单数字 ID。");
+            throw PlaylistDiagnostics.Mark(new ArgumentException("请复制 QQ 音乐官网的完整歌单链接，或输入歌单数字 ID。"), PlaylistFailure.QQ_INPUT);
         }
 
         internal static OfficialPlaylist ReadPages(long id, Func<int,JObject> fetch, CancellationToken token)
@@ -74,13 +74,13 @@ namespace ChillQQMusicPlaylist
                 var lists = page["cdlist"] as JArray;
                 var info = lists == null ? null : lists.OfType<JObject>().FirstOrDefault(x => (string)x["disstid"] == id.ToString(CultureInfo.InvariantCulture));
                 if ((int?)page["code"] != 0 || info == null)
-                    throw new InvalidOperationException("QQ 音乐未公开这个歌单。请检查链接和歌单的公开设置。");
+                    throw PlaylistDiagnostics.Mark(new InvalidOperationException("QQ 音乐未公开这个歌单。请检查链接和歌单的公开设置。"), PlaylistFailure.QQ_UNAVAILABLE);
                 int total;
                 var rows = info["songlist"] as JArray;
                 if (rows == null || !int.TryParse((string)(info["total_song_num"] ?? info["songnum"]), out total) || total < 0)
                     throw new InvalidDataException("QQ 音乐返回的歌单数据不完整，请稍后重试。");
                 if (expected >= 0 && expected != total)
-                    throw new InvalidDataException("歌单在读取期间发生变化，请重新加载。");
+                    throw PlaylistDiagnostics.Mark(new InvalidDataException("歌单在读取期间发生变化，请重新加载。"), PlaylistFailure.QQ_PAGE_CHANGED);
                 expected = total;
                 if (offset == 0) title = WebUtility.HtmlDecode((string)info["dissname"] ?? "QQ 音乐歌单");
                 var ids = new List<string>(rows.Count);
@@ -98,13 +98,13 @@ namespace ChillQQMusicPlaylist
                     ids.Add(mid);
                 }
                 if (ids.Count != 0 && !pageSignatures.Add(String.Join(",", ids)))
-                    throw new InvalidDataException("QQ 音乐重复返回同一页，未能读完整个歌单。");
+                    throw PlaylistDiagnostics.Mark(new InvalidDataException("QQ 音乐重复返回同一页，未能读完整个歌单。"), PlaylistFailure.QQ_PAGE_REPEAT);
                 offset += rows.Count;
                 if (offset == total) return new OfficialPlaylist(id, title, tracks);
                 if (rows.Count == 0 || offset > total)
-                    throw new InvalidDataException("公开页面只返回了部分曲目，请在 QQ 音乐官网核对。");
+                    throw PlaylistDiagnostics.Mark(new InvalidDataException("公开页面只返回了部分曲目，请在 QQ 音乐官网核对。"), PlaylistFailure.QQ_PAGE_INCOMPLETE);
             }
-            throw new InvalidDataException("歌单超过单次读取上限。");
+            throw PlaylistDiagnostics.Mark(new InvalidDataException("歌单超过单次读取上限。"), PlaylistFailure.QQ_PAGE_LIMIT);
         }
 
         static HttpWebRequest CreateRequest(Uri uri)
@@ -125,7 +125,7 @@ namespace ChillQQMusicPlaylist
                 token.ThrowIfCancellationRequested();
                 using (var response = e.Response as HttpWebResponse)
                 {
-                    if (response != null) throw new IOException("QQ 音乐公开页面返回 HTTP " + (int)response.StatusCode + "。");
+                    if (response != null) throw PlaylistDiagnostics.HttpError(response.StatusCode, "QQ 音乐公开页面返回 HTTP " + (int)response.StatusCode + "。");
                     throw new IOException("无法连接 QQ 音乐公开页面，请检查网络后重试。");
                 }
             }
@@ -140,7 +140,7 @@ namespace ChillQQMusicPlaylist
             using (var stream = response.GetResponseStream())
             using (var body = new MemoryStream())
             {
-                if (response.StatusCode != HttpStatusCode.OK) throw new IOException("QQ 音乐未返回公开歌单。");
+                if (response.StatusCode != HttpStatusCode.OK) throw PlaylistDiagnostics.HttpError(response.StatusCode, "QQ 音乐未返回公开歌单。");
                 var block = new byte[8192];
                 int count;
                 while ((count = stream.Read(block, 0, block.Length)) > 0)
